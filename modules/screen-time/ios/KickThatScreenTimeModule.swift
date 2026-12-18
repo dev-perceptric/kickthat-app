@@ -1,0 +1,128 @@
+import ExpoModulesCore
+import FamilyControls
+import SwiftUI
+
+struct RulesRecord: Record {
+  @Field var mode: String = "pause"
+  @Field var adultFilter: Bool = false
+  @Field var scheduleOn: Bool = false
+  /// Minutes after midnight.
+  @Field var scheduleStart: Int = 22 * 60
+  @Field var scheduleEnd: Int = 7 * 60
+  @Field var title: String = ""
+  @Field var subtitle: String = ""
+}
+
+public class KickThatScreenTimeModule: Module {
+  public func definition() -> ModuleDefinition {
+    Name("KickThatScreenTime")
+
+    Function("authorizationStatus") { () -> String in
+      switch AuthorizationCenter.shared.authorizationStatus {
+      case .approved: return "approved"
+      case .denied: return "denied"
+      default: return "notDetermined"
+      }
+    }
+
+    AsyncFunction("requestAuthorization") { () async throws -> Bool in
+      try await AuthorizationCenter.shared.requestAuthorization(for: .individual)
+      return AuthorizationCenter.shared.authorizationStatus == .approved
+    }
+
+    /// Shows Apple's app picker. Resolves with how many apps, categories and sites are picked, or -1 if cancelled.
+    AsyncFunction("pickApps") { (promise: Promise) in
+      guard let top = self.appContext?.utilities?.currentViewController() else {
+        promise.reject("NO_VIEW", "No screen to show the picker on")
+        return
+      }
+      var host: UIViewController?
+      let view = PickerView(selection: KickThatShared.loadSelection() ?? FamilyActivitySelection()) { picked in
+        host?.dismiss(animated: true)
+        guard let picked else {
+          promise.resolve(-1)
+          return
+        }
+        KickThatShared.saveSelection(picked)
+        KickThatShared.reconcile()
+        promise.resolve(KickThatShared.count(picked))
+      }
+      let controller = UIHostingController(rootView: view)
+      host = controller
+      top.present(controller, animated: true)
+    }.runOnQueue(.main)
+
+    Function("pickedCount") { () -> Int in
+      KickThatShared.loadSelection().map(KickThatShared.count) ?? 0
+    }
+
+    Function("applyRules") { (rules: RulesRecord) in
+      let defaults = KickThatShared.defaults
+      defaults.set(rules.mode, forKey: KickThatShared.Key.mode)
+      defaults.set(rules.adultFilter, forKey: KickThatShared.Key.adultFilter)
+      defaults.set(rules.scheduleOn, forKey: KickThatShared.Key.scheduleOn)
+      defaults.set(rules.scheduleStart, forKey: KickThatShared.Key.scheduleStart)
+      defaults.set(rules.scheduleEnd, forKey: KickThatShared.Key.scheduleEnd)
+      defaults.set(rules.title, forKey: KickThatShared.Key.title)
+      defaults.set(rules.subtitle, forKey: KickThatShared.Key.subtitle)
+      KickThatShared.syncSchedule()
+      KickThatShared.reconcile()
+    }
+
+    Function("reconcile") {
+      KickThatShared.reconcile()
+    }
+
+    Function("grantPass") { (minutes: Int) in
+      KickThatShared.grantPass(minutes: minutes)
+    }
+
+    Function("endPass") {
+      KickThatShared.endPass()
+    }
+
+    /// Time (seconds since 1970) the block screen asked to open the app, or 0. Clears it.
+    Function("takePassRequest") { () -> Double in
+      let defaults = KickThatShared.defaults
+      let at = defaults.double(forKey: KickThatShared.Key.passRequestedAt)
+      defaults.removeObject(forKey: KickThatShared.Key.passRequestedAt)
+      return at
+    }
+
+    Function("stats") { () -> [String: Int] in
+      [
+        "passesToday": KickThatShared.passesToday(),
+        "backedOut": KickThatShared.defaults.integer(forKey: KickThatShared.Key.backedOut),
+      ]
+    }
+
+    Function("countBackedOut") {
+      KickThatShared.countBackedOut()
+    }
+
+    Function("clearAll") {
+      KickThatShared.clearAll()
+    }
+  }
+}
+
+private struct PickerView: View {
+  @State var selection: FamilyActivitySelection
+  let onDone: (FamilyActivitySelection?) -> Void
+
+  var body: some View {
+    NavigationStack {
+      FamilyActivityPicker(selection: $selection)
+        .navigationTitle("Apps to block")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .cancellationAction) {
+            Button("Cancel") { onDone(nil) }
+          }
+          ToolbarItem(placement: .confirmationAction) {
+            Button("Save") { onDone(selection) }.bold()
+          }
+        }
+    }
+  }
+}
