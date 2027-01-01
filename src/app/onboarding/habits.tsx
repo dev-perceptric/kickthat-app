@@ -1,8 +1,10 @@
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { Option } from '@/components/Option';
 import { Step } from '@/components/Step';
 import { HABIT_ORDER, HABITS } from '@/data/habits';
+import { localUnit } from '@/i18n/units';
 import { goNext, progressAt } from '@/lib/onboarding';
 import { actions, useApp } from '@/store/app';
 import { colors, radius, size, space, type } from '@/theme';
@@ -22,16 +24,16 @@ export default function PickHabits() {
       onNext={() => goNext('habits')}>
       <View style={styles.list}>
         {HABIT_ORDER.map((id) => (
-          <Option key={id} label={HABITS[id].label} icon={HABITS[id].icon} picked={picked.has(id)} multi onPress={() => actions.toggleHabit(id)} />
+          <Option key={id} label={HABITS[id].label} icon={HABITS[id].icon} picked={picked.has(id)} multi onPress={() => actions.toggleHabit(id, localUnit(id))} />
         ))}
         {custom ? (
           <TextInput
             value={custom.name ?? ''}
             onChangeText={(name) => actions.setHabitName('custom', name)}
-            placeholder="Name it, like sugar or gaming"
+            placeholder={tr('Name it, like sugar or gaming')}
             placeholderTextColor={colors.faint}
             style={styles.input}
-            accessibilityLabel="Name of your habit"
+            accessibilityLabel={tr('Name of your habit')}
           />
         ) : null}
       </View>

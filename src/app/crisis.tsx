@@ -4,16 +4,18 @@ import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
-import { CRISIS_LINES, FIND_A_HELPLINE } from '@/data/support';
+import { crisisLinesFor, FIND_A_HELPLINE } from '@/data/support';
+import { useLanguage } from '@/i18n';
 import { openLink } from '@/services/purchases';
 import { colors, space } from '@/theme';
 
 export default function Crisis() {
+  const lines = crisisLinesFor(useLanguage() === 'vi' ? 'Vietnam' : 'United States');
   return (
     <Screen>
       <T variant="title">Talk to someone now</T>
       <T color={colors.muted}>If you are in danger, call your local emergency number.</T>
-      {CRISIS_LINES.map((line) => (
+      {lines.map((line) => (
         <Card key={`${line.country}-${line.name}`}>
           <Label>{line.country}</Label>
           <T variant="heading">{line.name}</T>

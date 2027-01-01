@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
+import { locale } from '@/i18n';
+import { showAlert } from '@/i18n/alert';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { Row, Toggle } from '@/components/Controls';
@@ -75,7 +77,7 @@ export default function Block() {
       return;
     }
     if (lock.unlockAt) return;
-    Alert.alert('The filter is locked', 'You asked us to make this slow on purpose. If you still want it off in 24 hours, you can turn it off then.', [
+    showAlert('The filter is locked', 'You asked us to make this slow on purpose. If you still want it off in 24 hours, you can turn it off then.', [
       { text: 'Keep it on', style: 'cancel' },
       { text: 'Start the 24 hours', onPress: () => update({ filterLock: { on: true, unlockAt: startUnlock(new Date()) } }) },
     ]);
@@ -101,7 +103,7 @@ export default function Block() {
       <Card tint="green">
         <Label color={colors.greenInk}>Focus</Label>
         <T variant="heading" color={colors.greenInk}>
-          {focusUntil ? `On until ${new Date(focusUntil).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : 'Block your apps now'}
+          {focusUntil ? `On until ${new Date(focusUntil).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })}` : 'Block your apps now'}
         </T>
         <T color={colors.greenInk}>{focusUntil ? 'Your apps open again on their own.' : 'Pick 15 minutes to 2 hours, with no way to end early.'}</T>
         <Button label={focusUntil ? 'See the countdown' : 'Start a focus session'} onPress={() => router.push('/focus')} />
@@ -241,7 +243,7 @@ function LockNote({ lock, onKeep }: { lock: FilterLock; onKeep: () => void }) {
     );
   }
   const open = canTurnOff(lock, new Date(now));
-  const when = new Date(lock.unlockAt).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' });
+  const when = new Date(lock.unlockAt).toLocaleString(locale(), { weekday: 'long', hour: 'numeric', minute: '2-digit' });
   return (
     <>
       <T variant="small" color={colors.muted}>

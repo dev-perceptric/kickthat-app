@@ -1,6 +1,7 @@
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 
+import { tr } from '@/i18n';
 import type { TRIGGERS } from '@/data/habits';
 import { DEFAULT_NOTE_TIME, NOTE_TIMES, NOTES } from '@/data/notes';
 import { hourCounts, momentsFrom, riskyWindow } from '@/lib/insights';
@@ -39,7 +40,7 @@ const parseTime = (time: string): { hour: number; minute: number } => {
 const daily = (identifier: string, time: string, content: { title: string; body: string }) =>
   Notifications.scheduleNotificationAsync({
     identifier,
-    content,
+    content: { title: tr(content.title), body: tr(content.body) },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, ...parseTime(time) },
   });
 
@@ -65,7 +66,7 @@ const sync = async (): Promise<void> => {
     NOTES.map((body, index) =>
       Notifications.scheduleNotificationAsync({
         identifier: noteId(index),
-        content: { title: 'A note for you', body },
+        content: { title: tr('A note for you'), body: tr(body) },
         // Weekdays run from 1 (Sunday) to 7.
         trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: index + 1, ...time },
       }),
@@ -89,7 +90,7 @@ export const scheduleTrialReminder = async (endsAt: Date): Promise<boolean> => {
   if (remindAt.getTime() <= Date.now() || !(await askPermission())) return false;
   await Notifications.scheduleNotificationAsync({
     identifier: TRIAL_ID,
-    content: COPY.trial,
+    content: { title: tr(COPY.trial.title), body: tr(COPY.trial.body) },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: remindAt },
   });
   return true;

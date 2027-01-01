@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 
+import { tr } from '@/i18n';
 import { colors, motion, radius, size, space } from '@/theme';
 import { T } from './T';
 
@@ -17,7 +18,7 @@ export function Toggle({ on, onChange, label }: { on: boolean; onChange: (on: bo
   return (
     <Pressable
       accessibilityRole="switch"
-      accessibilityLabel={label}
+      accessibilityLabel={tr(label)}
       accessibilityState={{ checked: on }}
       hitSlop={space.sm}
       onPress={() => {

@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState as RNAppState, Platform, StyleSheet, View } from 'react-native';
 import { FullWindowOverlay } from 'react-native-screens';
 
+import { tr, useLanguage } from '@/i18n';
 import { Button } from '@/components/Button';
 import { Pet } from '@/components/Pet';
 import { T } from '@/components/T';
@@ -44,7 +45,7 @@ function useLock(): { covered: boolean; locked: boolean; unlock: () => void } {
   const unlock = useCallback(() => {
     if (asking.current) return;
     asking.current = true;
-    LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock KickThat' })
+    LocalAuthentication.authenticateAsync({ promptMessage: tr('Unlock KickThat') })
       .then((result) => result.success && setLocked(false), () => undefined)
       .finally(() => {
         asking.current = false;
@@ -75,6 +76,7 @@ function useLock(): { covered: boolean; locked: boolean; unlock: () => void } {
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontFiles);
   const onboarded = useApp((s) => s.onboarded);
+  const language = useLanguage();
   const { covered, locked, unlock } = useLock();
   useWidgetSync();
   useCatchUp();
@@ -117,7 +119,8 @@ export default function RootLayout() {
   return (
     <>
       <StatusBar style="dark" />
-      <Stack screenOptions={{ ...stackHeader, headerShown: false }}>
+      {/* A new key draws every screen again, so nothing keeps the old language. */}
+      <Stack key={language} screenOptions={{ ...stackHeader, headerShown: false }}>
         <Stack.Protected guard={!onboarded}>
           <Stack.Screen name="onboarding" options={{ animation: 'fade' }} />
         </Stack.Protected>
@@ -131,11 +134,11 @@ export default function RootLayout() {
           <Stack.Screen name="lesson/[id]" options={{ headerShown: true, title: '' }} />
           <Stack.Screen name="checkin" options={{ presentation: 'formSheet', sheetAllowedDetents: [SHEET, FULL], sheetGrabberVisible: true }} />
           <Stack.Screen name="why" options={{ presentation: 'formSheet', sheetAllowedDetents: [SHEET, FULL], sheetGrabberVisible: true }} />
-          <Stack.Screen name="habits" options={{ headerShown: true, title: 'Habits' }} />
+          <Stack.Screen name="habits" options={{ headerShown: true, title: tr('Habits') }} />
           <Stack.Screen name="goal/[id]" options={{ headerShown: true, title: '' }} />
           <Stack.Screen name="add/[id]" />
           <Stack.Screen name="log" options={{ presentation: 'modal' }} />
-          {['insights', 'challenges', 'savings', 'share', 'break', 'focus', 'earn', 'stepdown/[id]', 'journal/index', 'journal/[id]', 'people/index', 'people/join', 'people/buddy/[id]', 'people/group/new', 'people/group/[id]', 'people/group/about/[id]', 'backup/index', 'backup/restore', 'listen/index', 'listen/[id]', 'pet', 'faith'].map((name) => (
+          {['insights', 'challenges', 'savings', 'share', 'break', 'focus', 'earn', 'stepdown/[id]', 'journal/index', 'journal/[id]', 'people/index', 'people/join', 'people/buddy/[id]', 'people/group/new', 'people/group/[id]', 'people/group/about/[id]', 'backup/index', 'backup/restore', 'listen/index', 'listen/[id]', 'pet', 'faith', 'language', 'tet', 'coach'].map((name) => (
             <Stack.Screen key={name} name={name} options={{ headerShown: true, title: '' }} />
           ))}
           <Stack.Screen name="crisis" options={{ presentation: 'modal' }} />

@@ -29,18 +29,18 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
     let now = Date()
     let locked = KickThatShared.isLocked(now)
     let limit = KickThatShared.limitHit(now)
-    let fallback = name.map { "\($0) again? Take 3 breaths first." } ?? "Take 3 breaths first."
+    let fallback = name.map { say("\($0) again? Take 3 breaths first.", "Lại \($0) à? Hít thở 3 lần đã nhé.") } ?? say("Take 3 breaths first.", "Hít thở 3 lần đã nhé.")
     let title = defaults.string(forKey: KickThatShared.Key.title).flatMap { $0.isEmpty ? nil : $0 } ?? fallback
     if KickThatShared.focusOpen(now) {
-      return look(title: "Focus time", subtitle: "Your apps open again at \(endTime).", primary: "I'm done", secondary: nil)
+      return look(title: say("Focus time", "Giờ tập trung"), subtitle: say("Your apps open again at \(endTime).", "Ứng dụng mở lại lúc \(endTime)."), primary: say("I'm done", "Thôi"), secondary: nil)
     }
     if limit {
-      let text = locked ? "That's all for today. Your apps open again at midnight." : "You reached your limit for today."
-      return look(title: "Daily limit reached", subtitle: text, primary: locked ? "I'm done" : "5 more minutes", secondary: locked ? nil : "I'm done")
+      let text = locked ? say("That's all for today. Your apps open again at midnight.", "Hôm nay vậy là đủ. Ứng dụng mở lại lúc nửa đêm.") : say("You reached your limit for today.", "Bạn đã dùng hết giới hạn hôm nay.")
+      return look(title: say("Daily limit reached", "Hết giới hạn trong ngày"), subtitle: text, primary: locked ? say("I'm done", "Thôi") : say("5 more minutes", "Thêm 5 phút"), secondary: locked ? nil : say("I'm done", "Thôi"))
     }
-    let open = KickThatShared.isEarn ? "Use my minutes" : "Breathe to open"
-    let subtitle = defaults.string(forKey: KickThatShared.Key.subtitle) ?? "You can do hard things."
-    return look(title: title, subtitle: subtitle, primary: locked ? "I'm done" : open, secondary: locked ? nil : "I'm done")
+    let open = KickThatShared.isEarn ? say("Use my minutes", "Dùng phút của mình") : say("Breathe to open", "Hít thở để mở")
+    let subtitle = defaults.string(forKey: KickThatShared.Key.subtitle) ?? say("You can do hard things.", "Bạn làm được những điều khó.")
+    return look(title: title, subtitle: subtitle, primary: locked ? say("I'm done", "Thôi") : open, secondary: locked ? nil : say("I'm done", "Thôi"))
   }
 
   private var endTime: String {

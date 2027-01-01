@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 
+import { money } from '@/i18n/money';
 import { Card, Label } from '@/components/Card';
 import { ProgressBar } from '@/components/Controls';
 import { Step } from '@/components/Step';
@@ -17,7 +18,6 @@ const DAYS_PER_YEAR = 365;
 const MINUTES_PER_HOUR = 60;
 const PERCENT = 100;
 
-const money = (dollars: number): string => `$${Math.round(dollars).toLocaleString('en-US')}`;
 
 export default function Results() {
   const habits = useApp((s) => s.habits);

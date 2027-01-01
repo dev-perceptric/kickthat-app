@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
+import { showAlert } from '@/i18n/alert';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { Icon } from '@/components/Icon';
@@ -15,7 +16,7 @@ import { colors, space } from '@/theme';
 
 const stop = () => {
   if (Platform.OS === 'web') return actions.stopChallenge();
-  Alert.alert('Stop this challenge?', 'Its count goes back to zero. Your streaks and logs stay as they are.', [
+  showAlert('Stop this challenge?', 'Its count goes back to zero. Your streaks and logs stay as they are.', [
     { text: 'Keep going', style: 'cancel' },
     { text: 'Stop it', onPress: actions.stopChallenge },
   ]);

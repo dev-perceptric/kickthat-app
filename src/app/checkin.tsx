@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { Button } from '@/components/Button';
 import { Label } from '@/components/Card';
 import { Screen } from '@/components/Screen';
@@ -65,7 +66,7 @@ export default function CheckIn() {
           <Pressable
             key={step}
             accessibilityRole="radio"
-            accessibilityLabel={`Cravings ${step}`}
+            accessibilityLabel={tr(`Cravings ${step}`)}
             accessibilityState={{ checked: craving === step }}
             onPress={() => setCraving(step)}
             style={[styles.dot, step <= craving && styles.dotOn]}
@@ -74,7 +75,7 @@ export default function CheckIn() {
       </View>
 
       <Label>One line about today</Label>
-      <TextInput value={note} onChangeText={setNote} placeholder="Optional" placeholderTextColor={colors.faint} style={styles.input} accessibilityLabel="Note" />
+      <TextInput value={note} onChangeText={setNote} placeholder={tr('Optional')} placeholderTextColor={colors.faint} style={styles.input} accessibilityLabel={tr('Note')} />
     </Screen>
   );
 }

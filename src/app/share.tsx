@@ -4,6 +4,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 
+import { tr } from '@/i18n';
 import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { Row, Toggle } from '@/components/Controls';
@@ -30,7 +31,7 @@ export default function Share() {
     setFailed(false);
     try {
       const uri = await captureRef(card, { format: 'png', width: WIDTH, height: shape === 'story' ? STORY_HEIGHT : WIDTH });
-      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Share your card' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: tr('Share your card') });
     } catch {
       setFailed(true);
     }

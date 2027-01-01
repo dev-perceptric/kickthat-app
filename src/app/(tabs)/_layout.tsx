@@ -1,6 +1,7 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 import { StyleSheet, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { UrgeButton } from '@/components/UrgeButton';
 import { colors, fonts } from '@/theme';
 
@@ -14,19 +15,19 @@ export default function TabsLayout() {
         backgroundColor={colors.white}
         minimizeBehavior="never">
         <NativeTabs.Trigger name="index">
-          <NativeTabs.Trigger.Label>Today</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{tr('Today')}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={{ default: 'sun.max', selected: 'sun.max.fill' }} md="light_mode" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="block">
-          <NativeTabs.Trigger.Label>Block</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{tr('Block')}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={{ default: 'hand.raised', selected: 'hand.raised.fill' }} md="front_hand" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="progress">
-          <NativeTabs.Trigger.Label>Progress</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{tr('Progress')}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={{ default: 'chart.bar', selected: 'chart.bar.fill' }} md="bar_chart" />
         </NativeTabs.Trigger>
         <NativeTabs.Trigger name="me">
-          <NativeTabs.Trigger.Label>Me</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Label>{tr('Me')}</NativeTabs.Trigger.Label>
           <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
         </NativeTabs.Trigger>
       </NativeTabs>

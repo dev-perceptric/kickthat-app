@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { cancelAnimation, Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { tr } from '@/i18n';
 import { colors, motion, radius, size, space } from '@/theme';
 import { Icon } from './Icon';
 import { T } from './T';
@@ -50,8 +51,8 @@ export function Hold({ label, doneLabel, done, onDone, duration = motion.hold }:
     <View style={styles.wrap}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={done ? doneLabel : label}
-        accessibilityHint="Press and hold"
+        accessibilityLabel={tr(done ? doneLabel : label)}
+        accessibilityHint={tr('Press and hold')}
         accessibilityActions={[{ name: 'activate' }]}
         onAccessibilityAction={() => !done && finish()}
         onPressIn={start}

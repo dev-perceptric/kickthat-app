@@ -1,6 +1,8 @@
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { money } from '@/i18n/money';
+import { tr } from '@/i18n';
 import { Card, Label } from '@/components/Card';
 import { ProgressBar, Row } from '@/components/Controls';
 import { Icon, type IconName } from '@/components/Icon';
@@ -47,7 +49,7 @@ export default function Progress() {
     { value: String(progress.wins), label: 'urges beaten', color: colors.blueInk },
     { value: String(focus.best), label: 'best streak', color: colors.streakInk },
     { value: String(focus.total), label: 'total days', color: colors.greenInk },
-    ...(focus.dollarsSaved > 0 ? [{ value: `$${focus.dollarsSaved}`, label: 'saved, about', color: colors.greenInk }] : []),
+    ...(focus.dollarsSaved > 0 ? [{ value: money(focus.dollarsSaved), label: 'saved, about', color: colors.greenInk }] : []),
     ...(focus.hoursBack > 0 ? [{ value: String(focus.hoursBack), label: 'hours back', color: colors.blueInk }] : []),
   ];
   // The timeline describes stopping, so it stays hidden while cutting back.
@@ -57,7 +59,7 @@ export default function Progress() {
     <Screen tabs>
       <T variant="title">Progress</T>
 
-      <Pressable accessibilityRole="button" accessibilityLabel="Your pet and its outfits" onPress={() => router.push('/pet')}>
+      <Pressable accessibilityRole="button" accessibilityLabel={tr('Your pet and its outfits')} onPress={() => router.push('/pet')}>
       <Card style={styles.petCard}>
         <Pet level={pet.level} sleepy={progress.sleepy} size={size.petSmall} />
         <View style={styles.flex}>
@@ -96,7 +98,7 @@ export default function Progress() {
         {MILESTONES.map((mark) => {
           const done = focus.current >= mark;
           return (
-            <View key={mark} style={[styles.badge, done ? styles.badgeOn : null]} accessibilityLabel={`${mark} days ${done ? 'reached' : 'not yet'}`}>
+            <View key={mark} style={[styles.badge, done ? styles.badgeOn : null]} accessibilityLabel={tr(`${mark} days ${done ? 'reached' : 'not yet'}`)}>
               <T variant="option" color={done ? colors.white : colors.faint}>
                 {mark}
               </T>

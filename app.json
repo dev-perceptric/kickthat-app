@@ -16,7 +16,8 @@
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
         "NSSupportsLiveActivities": true,
-        "NSFaceIDUsageDescription": "Lock KickThat so only you can open it."
+        "NSFaceIDUsageDescription": "Lock KickThat so only you can open it.",
+        "CFBundleAllowMixedLocalizations": true
       },
       "entitlements": {
         "com.apple.developer.family-controls": true,
@@ -91,7 +92,22 @@
           "enableBackgroundPlayback": true
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "en",
+              "vi"
+            ],
+            "android": [
+              "en",
+              "vi"
+            ]
+          }
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,
@@ -102,6 +118,9 @@
       "eas": {
         "projectId": "573df4d3-8b32-450d-92de-ff64056768f9"
       }
+    },
+    "locales": {
+      "vi": "./locales/vi.json"
     }
   }
 }

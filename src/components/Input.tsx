@@ -1,5 +1,6 @@
 import { StyleSheet, TextInput, type TextInputProps } from 'react-native';
 
+import { tr } from '@/i18n';
 import { colors, radius, size, space, type } from '@/theme';
 
 const TALL = 120;
@@ -17,6 +18,8 @@ export function Input({ room = 'line', ...props }: Props) {
   return (
     <TextInput
       {...props}
+      placeholder={props.placeholder && tr(props.placeholder)}
+      accessibilityLabel={props.accessibilityLabel && tr(props.accessibilityLabel)}
       multiline={room !== 'line'}
       placeholderTextColor={colors.faint}
       style={[styles.input, { minHeight: HEIGHTS[room] }, room !== 'line' && styles.top]}

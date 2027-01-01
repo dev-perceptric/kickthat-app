@@ -36,7 +36,7 @@ export default function BuddyScreen() {
 
   return (
     <Screen>
-      <T variant="title">{buddy.name}</T>
+      <T variant="title" raw>{buddy.name}</T>
       <Card tint={buddy.checkedIn === todayKey() ? 'green' : 'white'}>
         <T variant="heading">{buddyLine(buddy)}</T>
         {buddy.checkedIn === todayKey() ? <T color={colors.greenInk}>Closed today strong</T> : null}

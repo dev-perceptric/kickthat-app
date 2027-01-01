@@ -34,6 +34,8 @@ export type Unit = {
 
 /** Ways to count nicotine. Without one, we count times. */
 export type NicotineUnit = 'cigarette' | 'puff' | 'pouch';
+/** `tenGrams` is the Vietnamese "đơn vị cồn": 10 g of alcohol, where a US drink is 14 g. */
+export type UnitId = NicotineUnit | 'tenGrams';
 
 export type HabitDef = {
   id: HabitId;
@@ -223,7 +225,7 @@ export const HABITS: Record<HabitId, HabitDef> = {
       },
       {
         id: 'auditc2',
-        text: 'How many standard drinks containing alcohol do you have on a typical day?',
+        text: 'How many standard drinks containing alcohol do you have on a typical day when you drink?',
         options: [
           { label: '1 or 2', points: 0 },
           { label: '3 or 4', points: 1 },
@@ -397,14 +399,31 @@ export const MOOD_QUESTION: QuizQuestion = {
   ],
 };
 
-export const NICOTINE_UNITS: Record<NicotineUnit, Unit> = {
+export const UNITS: Record<UnitId, Unit> = {
   cigarette: { one: 'cigarette', many: 'cigarettes', step: 1, start: 10, most: 60, quick: [{ label: '1 cigarette', amount: 1 }, { label: '5 cigarettes', amount: 5 }] },
   puff: { one: 'puff', many: 'puffs', step: 10, start: 100, most: 600, quick: [{ label: '5 puffs', amount: 5 }, { label: '10 puffs', amount: 10 }, { label: '50 puffs', amount: 50 }] },
   pouch: { one: 'pouch', many: 'pouches', step: 1, start: 6, most: 30, quick: [{ label: '1 pouch', amount: 1 }] },
+  // Grams are ml x strength x 0.789, and each label says what it was worked out from.
+  tenGrams: {
+    one: 'unit of alcohol',
+    many: 'units of alcohol',
+    step: 1,
+    start: 2,
+    most: 20,
+    quick: [
+      { label: 'Can of beer, 330 ml at 5%', amount: 1.3 },
+      { label: 'Bottle of beer, 450 ml at 5%', amount: 1.8 },
+      { label: 'Draft beer, 500 ml at 4%', amount: 1.6 },
+      { label: 'Small cup of spirits, 30 ml at 40%', amount: 1 },
+      { label: 'Glass of wine, 150 ml at 12%', amount: 1.4 },
+    ],
+  },
 };
 
+export const NICOTINE_UNITS: NicotineUnit[] = ['cigarette', 'puff', 'pouch'];
+
 /** The unit a habit is counted in. */
-export const unitOf = (habit: { id: HabitId; unit?: NicotineUnit }): Unit | undefined => (habit.unit ? NICOTINE_UNITS[habit.unit] : HABITS[habit.id].unit);
+export const unitOf = (habit: { id: HabitId; unit?: UnitId }): Unit | undefined => (habit.unit ? UNITS[habit.unit] : HABITS[habit.id].unit);
 
 export const TRIGGERS = ['Bored', 'Stressed', 'Lonely', 'Late night', 'In bed', 'Tired', 'After work', 'With friends', 'Sad', 'Angry'] as const;
 

@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { unitOf, type HabitId, type NicotineUnit, type Unit } from '@/data/habits';
+import { unitOf, type HabitId, type UnitId, type Unit } from '@/data/habits';
 import { planOn, type CutPlan } from '@/lib/cutback';
 import { todayKey } from '@/lib/dates';
 import type { Goal, Tracked } from '@/store/app';
@@ -24,7 +24,7 @@ export const startingGoal = (habit: Pick<Tracked, 'id' | 'goal' | 'plans' | 'uni
 
 export const countWord = (unit: Unit, amount: number): string => `${amount} ${amount === 1 ? unit.one : unit.many}`;
 
-type Props = { id: HabitId; counted?: NicotineUnit; value: GoalChoice; onChange: (value: GoalChoice) => void; gated: boolean };
+type Props = { id: HabitId; counted?: UnitId; value: GoalChoice; onChange: (value: GoalChoice) => void; gated: boolean };
 
 /** Quit or cut back, with a daily limit and days off. While a doctor is needed first, it only offers tracking. */
 export function GoalEditor({ id, counted, value, onChange, gated }: Props) {

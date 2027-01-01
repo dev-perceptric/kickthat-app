@@ -1,8 +1,10 @@
 import * as WebBrowser from 'expo-web-browser';
 import { useEffect, useState } from 'react';
-import { Alert, Linking, Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import Purchases, { INTRO_ELIGIBILITY_STATUS, type CustomerInfo, type PurchasesPackage } from 'react-native-purchases';
 
+import { locale } from '@/i18n';
+import { showAlert } from '@/i18n/alert';
 import { cancelTrialReminder, scheduleTrialReminder, syncReminders } from '@/services/notifications';
 import { actions, getState } from '@/store/app';
 
@@ -80,9 +82,9 @@ const remindBeforeCharge = async (info: CustomerInfo): Promise<void> => {
   if (entitlement?.periodType !== 'TRIAL' || !entitlement.expirationDate) return;
   const ends = new Date(entitlement.expirationDate);
   if (await scheduleTrialReminder(ends)) return;
-  Alert.alert(
+  showAlert(
     'Your trial has started',
-    `Notifications are off, so we can't remind you. Your trial ends ${ends.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}. You can cancel anytime from the Me tab.`,
+    `Notifications are off, so we can't remind you. Your trial ends ${ends.toLocaleDateString(locale(), { month: 'long', day: 'numeric' })}. You can cancel anytime from the Me tab.`,
   );
 };
 
@@ -92,7 +94,7 @@ export const buy = async (plan: PlanId): Promise<boolean> => {
       actions.setPlus(true);
       return true;
     }
-    Alert.alert('Not ready yet', "Purchases aren't open yet. You can keep using the free version.");
+    showAlert('Not ready yet', "Purchases aren't open yet. You can keep using the free version.");
     return false;
   }
   try {
@@ -105,7 +107,7 @@ export const buy = async (plan: PlanId): Promise<boolean> => {
     return true;
   } catch (error) {
     const cancelled = typeof error === 'object' && error !== null && 'userCancelled' in error && Boolean(error.userCancelled);
-    if (!cancelled) Alert.alert("That didn't go through", 'Please check your connection and try again. If you were charged, tap Restore.');
+    if (!cancelled) showAlert("That didn't go through", 'Please check your connection and try again. If you were charged, tap Restore.');
     return false;
   }
 };
@@ -113,17 +115,17 @@ export const buy = async (plan: PlanId): Promise<boolean> => {
 /** True when a past purchase was found. */
 export const restorePurchases = async (): Promise<boolean> => {
   if (!ready) {
-    Alert.alert('Not ready yet', "Purchases aren't open yet, so there's nothing to restore.");
+    showAlert('Not ready yet', "Purchases aren't open yet, so there's nothing to restore.");
     return false;
   }
   try {
     const info = await Purchases.restorePurchases();
     apply(info);
     const found = isPlus(info);
-    Alert.alert('Restore purchases', found ? 'Welcome back. KickThat Plus is on.' : 'No past purchases were found for this Apple ID.');
+    showAlert('Restore purchases', found ? 'Welcome back. KickThat Plus is on.' : 'No past purchases were found for this Apple ID.');
     return found;
   } catch {
-    Alert.alert("We couldn't check", 'Please check your connection and try again.');
+    showAlert("We couldn't check", 'Please check your connection and try again.');
     return false;
   }
 };

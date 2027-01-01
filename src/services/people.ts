@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { Share } from 'react-native';
 
+import { tr } from '@/i18n';
 import type { PingKind, PostKind } from '@/data/people';
 import { showCode } from '@/lib/codes';
 import { isUnder18 } from '@/lib/onboarding';
@@ -117,7 +118,7 @@ export const enterCode = (code: string): Promise<{ kind: 'buddy' | 'group'; id: 
 /** Opens the share sheet. The words say nothing about quitting, because they may sit in a chat others can see. */
 export const shareCode = (code: string, kind: 'buddy' | 'group'): Promise<unknown> =>
   Share.share({
-    message: `${kind === 'buddy' ? 'Will you be my buddy on KickThat?' : 'Join my group on KickThat.'} Get the app, tap Join with a code, and enter ${showCode(code)}.`,
+    message: `${tr(kind === 'buddy' ? 'Will you be my buddy on KickThat?' : 'Join my group on KickThat.')} ${tr(`Get the app, tap Join with a code, and enter ${showCode(code)}.`)}`,
   });
 
 /* ---------- groups ---------- */

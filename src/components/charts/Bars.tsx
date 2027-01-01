@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { T } from '@/components/T';
 import { colors, radius, space } from '@/theme';
 
@@ -47,7 +48,7 @@ export function Bars({ bars, max, color, summary, axis }: Props) {
     <View style={styles.wrap}>
       <View style={styles.plot}>
         {bars.map((bar) => (
-          <Pressable key={bar.key} accessibilityRole="button" accessibilityLabel={bar.note} onPress={() => setPicked(bar.key === picked ? null : bar.key)} style={styles.slot}>
+          <Pressable key={bar.key} accessibilityRole="button" accessibilityLabel={tr(bar.note)} onPress={() => setPicked(bar.key === picked ? null : bar.key)} style={styles.slot}>
             {bar.value === null ? null : <View style={[styles.bar, { height: height(bar.value), backgroundColor: color, opacity: fade(bar) }]} />}
             {bar.mark ? <View style={[styles.mark, { bottom: Math.min(CHART_HEIGHT, height(bar.mark)) }]} /> : null}
           </Pressable>

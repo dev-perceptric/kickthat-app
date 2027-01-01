@@ -1,6 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { colors, radius, size, space } from '@/theme';
 import { Icon } from './Icon';
 import { T } from './T';
@@ -31,7 +32,7 @@ function StepButton({ name, icon, onPress }: { name: string; icon: 'minus' | 'pl
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={name}
+      accessibilityLabel={tr(name)}
       accessibilityState={{ disabled: !onPress }}
       disabled={!onPress}
       hitSlop={space.xs}

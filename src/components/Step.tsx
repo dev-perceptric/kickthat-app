@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { colors, size, space } from '@/theme';
 import { Button } from './Button';
 import { ProgressBar } from './Controls';
@@ -32,7 +33,7 @@ export function Step({ progress, title, subtitle, children, next, onNext, disabl
       header={
         <View style={styles.top}>
           {back ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={space.md} onPress={onBack ?? (() => router.back())}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Back')} hitSlop={space.md} onPress={onBack ?? (() => router.back())}>
               <Icon name="chevronLeft" color={colors.faint} size={size.icon} weight="bold" />
             </Pressable>
           ) : null}

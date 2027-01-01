@@ -1,5 +1,6 @@
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
+import { showAlert } from '@/i18n/alert';
 import type { SafetyFlag } from '@/data/habits';
 import { EMERGENCY_SIGNS, SAFETY_CARDS } from '@/data/support';
 import { actions, useApp } from '@/store/app';
@@ -11,7 +12,7 @@ import { T } from './T';
 const confirmDoctor = (): void => {
   // Alert has no buttons on web, which is only used for previews.
   if (Platform.OS === 'web') return actions.setDoctorOk();
-  Alert.alert('Is a doctor helping you?', 'Only tap yes if a doctor knows how much you drink and has told you how to stop or cut down safely.', [
+  showAlert('Is a doctor helping you?', 'Only tap yes if a doctor knows how much you drink and has told you how to stop or cut down safely.', [
     { text: 'Not yet', style: 'cancel' },
     { text: 'Yes', onPress: actions.setDoctorOk },
   ]);

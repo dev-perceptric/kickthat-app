@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
+import { locale, tr } from '@/i18n';
+import { showAlert } from '@/i18n/alert';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { Bars } from '@/components/charts/Bars';
@@ -30,14 +32,14 @@ const KIND_WORDS: Record<Entry['kind'], string> = { entry: 'Entry', dream: 'Drea
 const byMonth = (items: Item[]): { month: string; items: Item[] }[] => {
   const months = new Map<string, Item[]>();
   items.forEach((item) => months.set(monthKey(item.day), [...(months.get(monthKey(item.day)) ?? []), item]));
-  return [...months.values()].map((list) => ({ month: fromKey(list[0]?.day ?? '').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), items: list }));
+  return [...months.values()].map((list) => ({ month: fromKey(list[0]?.day ?? '').toLocaleDateString(locale(), { month: 'long', year: 'numeric' }), items: list }));
 };
 
 /** Everything as plain text, closed letters too, because a copy should hold all of their words. */
 const asText = (items: Item[], closed: Entry[]): string =>
   [
-    ...items.map((item) => `${item.day} · ${item.title}\n${item.text}`),
-    ...closed.map((letter) => `${toKey(new Date(letter.at))} · Letter for day ${letter.opensAt}\n${letter.text}`),
+    ...items.map((item) => `${item.day} · ${tr(item.title)}\n${item.text}`),
+    ...closed.map((letter) => `${toKey(new Date(letter.at))} · ${tr(`Letter for day ${letter.opensAt}`)}\n${letter.text}`),
   ].join('\n\n');
 
 /** A private journal: entries, dreams, letters, and notes from check-ins in one list. */
@@ -65,7 +67,7 @@ export default function JournalList() {
       .map(([day, checkIn]) => ({ key: `check-in-${day}`, day, at: fromKey(day).toISOString(), title: 'Evening check-in', text: checkIn.note })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   const wanted = search.trim().toLowerCase();
-  const found = wanted ? items.filter((item) => `${item.title} ${item.text}`.toLowerCase().includes(wanted)) : items;
+  const found = wanted ? items.filter((item) => `${tr(item.title)} ${item.text}`.toLowerCase().includes(wanted)) : items;
 
   return (
     <Screen>
@@ -112,8 +114,8 @@ function EntryCard({ item, today }: { item: Item; today: DayKey }) {
         {shortDay(item.day, today)}
       </T>
       <T variant="option">{item.title}</T>
-      {item.text ? <T numberOfLines={LINES}>{item.text}</T> : null}
-      {entry && entry.tags.length > 0 ? <T variant="small" color={colors.muted}>{entry.tags.join(', ')}</T> : null}
+      {item.text ? <T numberOfLines={LINES} raw>{item.text}</T> : null}
+      {entry && entry.tags.length > 0 ? <T variant="small" color={colors.muted}>{entry.tags.map(tr).join(', ')}</T> : null}
     </Card>
   );
   if (!entry) return body;
@@ -164,7 +166,7 @@ function DreamCard({ dreams, today }: { dreams: Entry[]; today: DayKey }) {
 function Closed({ locked }: { locked: boolean }) {
   const backedUp = useApp((s) => s.backup.on);
   const startOver = () => {
-    Alert.alert('Start a new journal?', `The old one will be deleted for good. Nobody can open it without its key, including us.${backedUp ? ' The copy in your backup will be replaced too, so bring that one back first if you want to keep it.' : ''}`, [
+    showAlert('Start a new journal?', `The old one will be deleted for good. Nobody can open it without its key, including us.${backedUp ? ' The copy in your backup will be replaced too, so bring that one back first if you want to keep it.' : ''}`, [
       { text: 'Not now', style: 'cancel' },
       { text: 'Start new', style: 'destructive', onPress: () => restartJournal() },
     ]);

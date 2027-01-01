@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 
+import { useLanguage } from '@/i18n';
+import { dollarsFrom, money, typedFrom } from '@/i18n/money';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { ProgressBar } from '@/components/Controls';
@@ -19,10 +21,11 @@ import { colors } from '@/theme';
 export default function SavingsScreen() {
   const savings = useApp((s) => s.savings);
   const { saved, habits } = useProgress();
+  const vietnamese = useLanguage() === 'vi';
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(savings?.name ?? '');
-  const [price, setPrice] = useState(savings ? String(savings.price) : '');
-  const amount = Number(price.replace(/[^0-9.]/g, ''));
+  const [price, setPrice] = useState(savings ? typedFrom(savings.price) : '');
+  const amount = dollarsFrom(price);
   // Cut-back habits only count once we know what a normal day was.
   const cutting = habits.filter((habit) => habit.goal === 'cutback' && habit.dollarsPerWeek > 0);
   const spendsNothing = habits.every((habit) => habit.dollarsPerWeek === 0) && saved === 0;
@@ -45,8 +48,8 @@ export default function SavingsScreen() {
         <T color={colors.muted}>{"The money you don't spend on your habit fills the bar, so you can see it add up."}</T>
         <Label>Name it</Label>
         <Input value={name} onChangeText={setName} placeholder="Trip to Da Nang" accessibilityLabel="What you are saving for" />
-        <Label>Price in dollars</Label>
-        <Input value={price} onChangeText={setPrice} placeholder="400" keyboardType="decimal-pad" accessibilityLabel="Price in dollars" />
+        <Label>{vietnamese ? 'Price in dong' : 'Price in dollars'}</Label>
+        <Input value={price} onChangeText={setPrice} placeholder={vietnamese ? '10000000' : '400'} keyboardType="decimal-pad" accessibilityLabel={vietnamese ? 'Price in dong' : 'Price in dollars'} />
       </Screen>
     );
   }
@@ -55,17 +58,17 @@ export default function SavingsScreen() {
   const reached = got >= savings.price;
   return (
     <Screen>
-      <T variant="title">{savings.name}</T>
+      <T variant="title" raw>{savings.name}</T>
       <Card tint={reached ? 'gold' : 'white'}>
-        <T variant="big" color={colors.greenInk}>{`About $${Math.round(got)}`}</T>
-        <T color={colors.muted}>{`of $${savings.price}`}</T>
+        <T variant="big" color={colors.greenInk}>{`About ${money(got)}`}</T>
+        <T color={colors.muted}>{`of ${money(savings.price)}`}</T>
         <ProgressBar share={got / savings.price} color={reached ? colors.gold : colors.green} />
         <T variant="small" color={colors.muted}>{"This is an estimate from what you told us you usually spend. It counts money you didn't spend, so it isn't a bank balance."}</T>
       </Card>
       {reached ? (
         <>
           <T variant="heading">You got there. Enjoy it.</T>
-          <Button label="Share it" icon="share" onPress={() => router.push({ pathname: '/share', params: { big: `$${savings.price}`, line: 'saved. Goal reached.' } })} />
+          <Button label="Share it" icon="share" onPress={() => router.push({ pathname: '/share', params: { big: money(savings.price), line: 'saved. Goal reached.' } })} />
           <Button label="Set the next goal" kind="secondary" onPress={next} />
         </>
       ) : (

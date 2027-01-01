@@ -42,7 +42,7 @@ function Details({ group, me }: { group: Group; me: string }) {
 
   return (
     <Screen>
-      <T variant="title">{group.name}</T>
+      <T variant="title" raw>{group.name}</T>
       {members.length < MAX_MEMBERS ? (
         <Card tint="blue">
           <Label color={colors.blueInk}>Group code</Label>

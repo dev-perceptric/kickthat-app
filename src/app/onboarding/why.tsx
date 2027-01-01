@@ -1,5 +1,6 @@
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { Option } from '@/components/Option';
 import { Step } from '@/components/Step';
 import { WHY_IDEAS } from '@/data/habits';
@@ -20,15 +21,15 @@ export default function Why() {
       <TextInput
         value={why}
         onChangeText={(text) => actions.setProfile({ why: text })}
-        placeholder="In your own words"
+        placeholder={tr('In your own words')}
         placeholderTextColor={colors.faint}
         multiline
         style={styles.input}
-        accessibilityLabel="Your why"
+        accessibilityLabel={tr('Your why')}
       />
       <View style={styles.list}>
         {WHY_IDEAS.map((idea) => (
-          <Option key={idea} label={idea} picked={why === idea} onPress={() => actions.setProfile({ why: idea })} />
+          <Option key={idea} label={idea} picked={why === tr(idea)} onPress={() => actions.setProfile({ why: tr(idea) })} />
         ))}
       </View>
     </Step>

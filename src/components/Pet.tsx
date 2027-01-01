@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
+import { tr } from '@/i18n';
 import { useOutfit } from '@/lib/useOutfit';
 import { colors, radius, size } from '@/theme';
 import { Wear } from './Wear';
@@ -59,7 +60,7 @@ export function Pet({ level = 1, sleepy, size: petSize = size.pet }: Props) {
   const eyeHeight = sleepy ? p(SLEEPY_EYE) : p(EYE);
 
   return (
-    <Animated.View style={[{ width: petSize, height: petSize }, move]} accessibilityRole="image" accessibilityLabel={sleepy ? 'Your pet is resting' : 'Your pet is happy'}>
+    <Animated.View style={[{ width: petSize, height: petSize }, move]} accessibilityRole="image" accessibilityLabel={tr(sleepy ? 'Your pet is resting' : 'Your pet is happy')}>
       <View style={[styles.leaf, { width: p(LEAF_W), height: p(LEAF_H), left: p(LEAF_LEFT) - p(LEAF_W), transform: [{ rotate: LEAF_TILT }] }]} />
       <View style={[styles.leaf, { width: p(LEAF_W), height: p(LEAF_H), left: petSize - p(LEAF_LEFT), transform: [{ rotate: LEAF_TILT_RIGHT }] }]} />
       <View style={[styles.body, { top: p(BODY_TOP), left: p(BODY_SIDE), right: p(BODY_SIDE), borderBottomWidth: p(EDGE) }]} />

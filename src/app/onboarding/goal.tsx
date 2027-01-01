@@ -35,7 +35,7 @@ export default function GoalStep() {
       next="Continue"
       onNext={next}
       onBack={() => (index > 0 ? setIndex(index - 1) : router.back())}>
-      <GoalEditor id={id} value={value} onChange={(choice) => setChoices({ ...choices, [id]: choice })} gated={gated} />
+      <GoalEditor id={id} counted={habit.unit} value={value} onChange={(choice) => setChoices({ ...choices, [id]: choice })} gated={gated} />
     </Step>
   );
 }

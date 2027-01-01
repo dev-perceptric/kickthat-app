@@ -42,7 +42,7 @@ struct DaysProvider: TimelineProvider {
   }
 }
 
-private func dayWord(_ days: Int) -> String { days == 1 ? "day" : "days" }
+private func dayWord(_ days: Int) -> String { say(days == 1 ? "day" : "days", "ngày") }
 
 struct HomeView: View {
   let entry: DaysEntry
@@ -54,7 +54,7 @@ struct HomeView: View {
         Text("\(days)").font(.system(size: 34, weight: .black, design: .rounded)).foregroundStyle(greenInk).minimumScaleFactor(0.6)
         Text(dayWord(days)).font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(greenInk)
       } else {
-        Text("Open to start").font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(greenInk)
+        Text(say("Open to start", "Mở để bắt đầu")).font(.system(size: 14, weight: .heavy, design: .rounded)).foregroundStyle(greenInk)
       }
     }
     .containerBackground(for: .widget) { greenSoft }
@@ -65,7 +65,7 @@ struct LockDaysView: View {
   @Environment(\.widgetFamily) private var family
   let entry: DaysEntry
 
-  private var label: String { entry.days.map { "\($0) \(dayWord($0))" } ?? "Open to start" }
+  private var label: String { entry.days.map { "\($0) \(dayWord($0))" } ?? say("Open to start", "Mở để bắt đầu") }
 
   var body: some View {
     Group {
@@ -95,7 +95,7 @@ struct UrgeView: View {
       if family == .systemSmall {
         VStack(spacing: 8) {
           Image(systemName: "bolt.fill").font(.system(size: 40, weight: .bold))
-          Text("Help now").font(.system(size: 18, weight: .black, design: .rounded))
+          Text(say("Help now", "Cần giúp")).font(.system(size: 18, weight: .black, design: .rounded))
         }
         .foregroundStyle(.white)
       } else {
@@ -106,7 +106,7 @@ struct UrgeView: View {
       }
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("Get help now")
+    .accessibilityLabel(say("Get help now", "Nhận trợ giúp ngay"))
     .widgetURL(urgeURL)
     .containerBackground(for: .widget) { family == .systemSmall ? urgeRed : Color.clear }
   }
@@ -115,8 +115,8 @@ struct UrgeView: View {
 struct HomeWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "kickthat.home", provider: DaysProvider()) { HomeView(entry: $0) }
-      .configurationDisplayName("Your days")
-      .description("Your day count and your pet. It never names your habit.")
+      .configurationDisplayName(say("Your days", "Số ngày của bạn"))
+      .description(say("Your day count and your pet. It never names your habit.", "Số ngày và thú cưng của bạn. Không bao giờ nhắc tên thói quen."))
       .supportedFamilies([.systemSmall])
   }
 }
@@ -124,8 +124,8 @@ struct HomeWidget: Widget {
 struct LockDaysWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "kickthat.lock", provider: DaysProvider()) { LockDaysView(entry: $0) }
-      .configurationDisplayName("Your days")
-      .description("Your day count. It never names your habit.")
+      .configurationDisplayName(say("Your days", "Số ngày của bạn"))
+      .description(say("Your day count. It never names your habit.", "Số ngày của bạn. Không bao giờ nhắc tên thói quen."))
       .supportedFamilies([.accessoryCircular, .accessoryInline])
   }
 }
@@ -133,8 +133,8 @@ struct LockDaysWidget: Widget {
 struct UrgeWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "kickthat.urge", provider: DaysProvider()) { _ in UrgeView() }
-      .configurationDisplayName("Help now")
-      .description("Opens help to get through a hard moment.")
+      .configurationDisplayName(say("Help now", "Cần giúp"))
+      .description(say("Opens help to get through a hard moment.", "Mở phần trợ giúp để vượt qua lúc khó khăn."))
       .supportedFamilies([.systemSmall, .accessoryCircular])
   }
 }
@@ -145,7 +145,7 @@ struct HelpControl: ControlWidget {
   var body: some ControlWidgetConfiguration {
     StaticControlConfiguration(kind: "kickthat.control.help") {
       ControlWidgetButton(action: OpenHelpIntent()) {
-        Label("Help now", systemImage: "bolt.fill")
+        Label(say("Help now", "Cần giúp"), systemImage: "bolt.fill")
       }
     }
     .displayName("Help now")
@@ -158,7 +158,7 @@ struct BreatheControl: ControlWidget {
   var body: some ControlWidgetConfiguration {
     StaticControlConfiguration(kind: "kickthat.control.breathe") {
       ControlWidgetButton(action: OpenBreathingIntent()) {
-        Label("Breathe", systemImage: "leaf.fill")
+        Label(say("Breathe", "Hít thở"), systemImage: "leaf.fill")
       }
     }
     .displayName("Breathe")

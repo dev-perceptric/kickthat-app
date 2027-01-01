@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { locale, tr } from '@/i18n';
 import { Breath } from '@/components/Breath';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
@@ -65,7 +66,7 @@ export default function Pause() {
     return (
       <Screen footer={<Button label="Okay" onPress={() => router.back()} />}>
         <T variant="title">{blocked}</T>
-        <T color={colors.muted}>{focusUntil !== null ? `Your apps open again at ${new Date(focusUntil).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}.` : 'You reached your daily limit. Your apps open again at midnight.'}</T>
+        <T color={colors.muted}>{focusUntil !== null ? `Your apps open again at ${new Date(focusUntil).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' })}.` : 'You reached your daily limit. Your apps open again at midnight.'}</T>
       </Screen>
     );
   }
@@ -114,10 +115,10 @@ export default function Pause() {
       <TextInput
         value={intent}
         onChangeText={setIntent}
-        placeholder="Reply to a friend"
+        placeholder={tr('Reply to a friend')}
         placeholderTextColor={colors.faint}
         style={styles.input}
-        accessibilityLabel="What you want to do in the app"
+        accessibilityLabel={tr('What you want to do in the app')}
       />
     </Screen>
   );

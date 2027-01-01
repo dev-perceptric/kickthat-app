@@ -40,8 +40,8 @@ class ShieldActionExtension: ShieldActionDelegate {
 
   private func sendOpenNotification() {
     let content = UNMutableNotificationContent()
-    content.title = "Tap to take a breath"
-    content.body = "KickThat opens the pause screen. Then you decide."
+    content.title = say("Tap to take a breath", "Chạm để hít thở")
+    content.body = say("KickThat opens the pause screen. Then you decide.", "KickThat sẽ mở màn hình tạm dừng. Rồi bạn quyết định.")
     content.userInfo = ["url": "kickthat://pause"]
     let request = UNNotificationRequest(identifier: "kickthat.pause", content: content, trigger: nil)
     UNUserNotificationCenter.current().add(request)

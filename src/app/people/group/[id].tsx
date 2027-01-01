@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActionSheetIOS, Platform, Pressable, StyleSheet, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { Row, Toggle } from '@/components/Controls';
@@ -164,21 +165,21 @@ function PostCard({ post, runs, onChange }: { post: Post; runs: boolean; onChang
     <Card tint={post.kind === 'win' && !heavy ? 'green' : 'white'}>
       <View style={styles.row}>
         <View style={styles.flex}>
-          <T variant="option">{post.mine ? 'You' : post.name}</T>
+          <T variant="option" raw>{post.mine ? tr('You') : post.name}</T>
           <T variant="tiny" color={colors.muted}>
             {[post.days === null ? null : `Day ${post.days}`, ago(post.at, now)].filter(Boolean).join(' · ')}
           </T>
         </View>
-        <Pressable accessibilityRole="button" accessibilityLabel={`More for ${post.mine ? 'your' : `${post.name}'s`} message`} hitSlop={space.md} onPress={more}>
+        <Pressable accessibilityRole="button" accessibilityLabel={tr(post.mine ? 'More for your message' : `More for the message from ${post.name}`)} hitSlop={space.md} onPress={more}>
           <Icon name="more" color={colors.muted} />
         </Pressable>
       </View>
       {post.kind === 'hard' ? <Label color={colors.streakInk}>Having a hard time</Label> : null}
-      <T>{post.body}</T>
+      <T raw>{post.body}</T>
       <View style={styles.row}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={post.cheered ? 'Take back your heart' : 'Send a heart'}
+          accessibilityLabel={tr(post.cheered ? 'Take back your heart' : 'Send a heart')}
           accessibilityState={{ selected: post.cheered }}
           hitSlop={space.sm}
           onPress={() => change(() => cheer(post.id, !post.cheered))}

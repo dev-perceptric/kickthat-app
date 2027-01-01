@@ -69,7 +69,12 @@ export const CRISIS_LINES: CrisisLine[] = [
   { country: 'Canada', name: '9-8-8 Suicide Crisis Helpline', number: '988', text: '988' },
   { country: 'Australia', name: 'Lifeline', number: '131114' },
   { country: 'Vietnam', name: 'Emergency medical', number: '115' },
+  { country: 'Vietnam', name: 'Ngày Mai, for depression and crisis. Open some afternoons and evenings.', number: '0963061414' },
+  { country: 'Vietnam', name: 'Free help to quit smoking, 8 AM to 10 PM', number: '18006606' },
 ];
+
+/** Lines for the reader's own country come first. */
+export const crisisLinesFor = (country: string): CrisisLine[] => [...CRISIS_LINES].sort((a, b) => Number(b.country === country) - Number(a.country === country));
 
 export const FIND_A_HELPLINE = 'https://findahelpline.com';
 

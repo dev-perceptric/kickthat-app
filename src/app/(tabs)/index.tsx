@@ -1,6 +1,7 @@
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { locale, tr, useLanguage } from '@/i18n';
 import { BuddyAlert } from '@/components/BuddyAlert';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
@@ -63,17 +64,17 @@ export default function Today() {
       <View style={styles.header}>
         <View style={styles.flex}>
           <T variant="small" color={colors.muted}>
-            {fromKey(progress.today).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
+            {fromKey(progress.today).toLocaleDateString(locale(), { weekday: 'long', month: 'long', day: 'numeric' })}
           </T>
-          <T variant="title">{name ? `${greeting()}, ${name}` : greeting()}</T>
+          <T variant="title">{name ? `${tr(greeting())}, ${name}` : tr(greeting())}</T>
         </View>
         <View style={styles.corner}>
           {onlineReady ? (
-            <Pressable accessibilityRole="button" accessibilityLabel="Buddies and groups" onPress={() => router.push('/people')} style={styles.people}>
+            <Pressable accessibilityRole="button" accessibilityLabel={tr('Buddies and groups')} onPress={() => router.push('/people')} style={styles.people}>
               <Icon name="people" color={colors.greenInk} size={size.iconSmall} />
             </Pressable>
           ) : null}
-          <View style={styles.streak} accessibilityLabel={`${focus.current} day streak`}>
+          <View style={styles.streak} accessibilityLabel={tr(`${focus.current} day streak`)}>
             <Icon name="flame" color={colors.streak} size={size.iconSmall} />
             <T variant="option" color={colors.streakInk}>
               {focus.current}
@@ -90,7 +91,7 @@ export default function Today() {
           return (
             <View key={day} style={[styles.day, { backgroundColor: look.bg, borderColor: look.border }]}>
               <T variant="label" color={look.text}>
-                {fromKey(day).toLocaleDateString('en-US', WEEKDAY_LETTER)}
+                {fromKey(day).toLocaleDateString(locale(), WEEKDAY_LETTER)}
               </T>
             </View>
           );
@@ -236,7 +237,7 @@ function PlanCard({ habit }: { habit: HabitView }) {
           {week.freeGoal > 0 ? ` · ${week.freeDays} of ${week.freeGoal} days off` : ''}
         </T>
         {waiting ? <T variant="small" color={colors.muted}>{`New limit tomorrow: ${countWord(unit, waiting.dailyMax)} a day`}</T> : null}
-        {habit.rules ? <T>{`Your rules: ${habit.rules}`}</T> : null}
+        {habit.rules ? <T raw>{`${tr('Your rules:')} ${habit.rules}`}</T> : null}
         <Button label="Log" icon="plus" kind="secondary" onPress={() => router.push({ pathname: '/log', params: { habit: habit.id } })} />
       </Card>
       {!gated && !plan && !waiting && !habit.baseline ? <Button label="Set a goal" kind="secondary" onPress={() => router.push({ pathname: '/goal/[id]', params: { id: habit.id } })} /> : null}
@@ -260,12 +261,12 @@ function PlanCard({ habit }: { habit: HabitView }) {
 function FaithCard({ moment }: { moment?: Moment }) {
   const { today } = useProgress();
   const devotion = findMoment(moment) ?? devotionFor(dayOfYear(today));
-  const verse = verseOf(devotion.ref);
+  const verse = verseOf(devotion.ref, useLanguage());
   return (
     <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/faith', params: moment ? { moment } : {} })}>
       <Card>
         <Label>{moment ? 'Before you sleep' : 'Verse for today'}</Label>
-        <T variant="heading">{verse.text}</T>
+        <T variant="heading" raw>{verse.text}</T>
         <T variant="small" color={colors.muted}>
           {verse.place}
         </T>

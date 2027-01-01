@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
+import { tr } from '@/i18n';
 import { colors, edge as edges, motion, radius as radii, size } from '@/theme';
 
 const PRESS_MS = 60;
@@ -45,6 +46,8 @@ export function Raised({
   return (
     <Pressable
       {...rest}
+      accessibilityLabel={rest.accessibilityLabel && tr(rest.accessibilityLabel)}
+      accessibilityHint={rest.accessibilityHint && tr(rest.accessibilityHint)}
       disabled={disabled}
       onPressIn={(event) => {
         if (!disabled) down.set(withTiming(depth, { duration: PRESS_MS }));

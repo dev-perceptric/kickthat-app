@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { Option } from '@/components/Option';
@@ -95,11 +96,11 @@ export default function Slip() {
       <TextInput
         value={change}
         onChangeText={setChange}
-        placeholder="If I'm bored after work, then I'll go for a walk"
+        placeholder={tr("If I'm bored after work, then I'll go for a walk")}
         placeholderTextColor={colors.faint}
         multiline
         style={styles.input}
-        accessibilityLabel="Your plan for next time"
+        accessibilityLabel={tr('Your plan for next time')}
       />
     </Screen>
   );

@@ -1,0 +1,6 @@
+{
+  "ios": {
+    "NSFaceIDUsageDescription": "Khóa KickThat để chỉ mình bạn mở được.",
+    "NSMotionUsageDescription": "Đếm bước chân, để đi bộ giúp bạn có thêm phút dùng ứng dụng."
+  }
+}

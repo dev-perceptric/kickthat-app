@@ -1,5 +1,6 @@
 import { StyleSheet, TextInput, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { Label } from '@/components/Card';
 import { Option } from '@/components/Option';
 import { Step } from '@/components/Step';
@@ -17,12 +18,12 @@ export default function AboutYou() {
       <TextInput
         value={name}
         onChangeText={(text) => actions.setProfile({ name: text })}
-        placeholder="First name or nickname"
+        placeholder={tr('First name or nickname')}
         placeholderTextColor={colors.faint}
         autoCapitalize="words"
         autoComplete="given-name"
         style={styles.input}
-        accessibilityLabel="Your name"
+        accessibilityLabel={tr('Your name')}
       />
       <Label>Your age</Label>
       <View style={styles.list}>

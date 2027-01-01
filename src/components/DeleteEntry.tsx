@@ -1,5 +1,6 @@
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
 
+import { showAlert } from '@/i18n/alert';
 import { removeEntry } from '@/services/journal';
 import { Button } from './Button';
 
@@ -11,7 +12,7 @@ export function DeleteEntry({ id, onDeleted }: { id: string; onDeleted?: () => v
   };
   const ask = () => {
     if (Platform.OS === 'web') return remove();
-    Alert.alert('Delete this entry?', 'This cannot be undone.', [
+    showAlert('Delete this entry?', 'This cannot be undone.', [
       { text: 'Keep it', style: 'cancel' },
       { text: 'Delete', style: 'destructive', onPress: remove },
     ]);

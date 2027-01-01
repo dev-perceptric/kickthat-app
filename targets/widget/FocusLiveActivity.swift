@@ -18,7 +18,7 @@ private struct TimeLeft: View {
 
   var body: some View {
     if context.isStale {
-      Text("Done")
+      Text(say("Done", "Xong"))
     } else {
       Text(timerInterval: range, countsDown: true).monospacedDigit().multilineTextAlignment(.trailing)
     }
@@ -32,8 +32,8 @@ private struct FocusLockView: View {
     HStack(spacing: 12) {
       PetView(level: 2).frame(width: 48, height: 48)
       VStack(alignment: .leading, spacing: 2) {
-        Text(context.isStale ? "You made it" : "Focus time").font(.system(size: 18, weight: .black, design: .rounded))
-        Text(context.isStale ? "Your apps are open again." : "Your apps are resting.").font(.system(size: 14, weight: .semibold, design: .rounded))
+        Text(context.isStale ? say("You made it", "Bạn làm được rồi") : say("Focus time", "Giờ tập trung")).font(.system(size: 18, weight: .black, design: .rounded))
+        Text(context.isStale ? say("Your apps are open again.", "Ứng dụng đã mở lại.") : say("Your apps are resting.", "Ứng dụng đang nghỉ.")).font(.system(size: 14, weight: .semibold, design: .rounded))
       }
       Spacer()
       TimeLeft(context: context).font(.system(size: 28, weight: .black, design: .rounded)).frame(maxWidth: 110, alignment: .trailing)
@@ -58,7 +58,7 @@ struct FocusLiveActivity: Widget {
           TimeLeft(context: context).font(.system(size: 24, weight: .black, design: .rounded)).foregroundStyle(greenLight).frame(maxWidth: 96, alignment: .trailing)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          Text(context.isStale ? "Your apps are open again." : "Your apps are resting.").font(.system(size: 15, weight: .semibold, design: .rounded))
+          Text(context.isStale ? say("Your apps are open again.", "Ứng dụng đã mở lại.") : say("Your apps are resting.", "Ứng dụng đang nghỉ.")).font(.system(size: 15, weight: .semibold, design: .rounded))
         }
       } compactLeading: {
         Image(systemName: "leaf.fill").foregroundStyle(greenLight)

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { locale, tr } from '@/i18n';
 import { HABITS } from '@/data/habits';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
 import { buy, LINKS, openLink, restorePurchases, TRIAL_DAYS, usePlans, type PlanId } from '@/services/purchases';
@@ -28,6 +29,8 @@ const planTitle = (habit: Tracked | undefined, word: string, date: string): stri
   return habit.plans.length > 0 ? `your plan to cut back on ${word}` : 'your plan, one day at a time';
 };
 
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
 type Props = { onDone: () => void; freeLabel?: string };
 
 /** KickThat Plus. Honest terms: no fake timers, a reminder before the trial ends, a cancel link in the app. */
@@ -35,7 +38,7 @@ export function PaywallView({ onDone, freeLabel = 'Not now' }: Props) {
   const name = useApp((s) => s.name);
   const habits = useApp((s) => s.habits);
   const [plan, setPlan] = useState<PlanId>('yearly');
-  const goal = fromKey(addDays(todayKey(), PLAN_DAYS)).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+  const goal = fromKey(addDays(todayKey(), PLAN_DAYS)).toLocaleDateString(locale(), { month: 'long', day: 'numeric' });
   const first = habits[0];
   const habitWord = first ? (first.name || HABITS[first.id].label).toLowerCase() : 'your habit';
   const plans = usePlans();
@@ -69,10 +72,10 @@ export function PaywallView({ onDone, freeLabel = 'Not now' }: Props) {
       <T variant="label" color={colors.greenInk}>
         KickThat Plus
       </T>
-      <T variant="title">{name.trim() ? `${name.trim()}, ${title}` : `Y${title.slice(1)}`}</T>
+      <T variant="title" raw>{name.trim() ? `${name.trim()}, ${tr(title)}` : capital(tr(title))}</T>
       <View style={styles.list}>
         {GETS.map((get) => (
-          <T key={get}>{`✓  ${get}`}</T>
+          <T key={get} raw>{`✓  ${tr(get)}`}</T>
         ))}
       </View>
       {chosen.trial ? (
@@ -109,5 +112,5 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start', paddingVertical: space.xs },
   dot: { width: size.check, height: size.check, borderRadius: radius.pill },
   stepText: { flex: 1 },
-  links: { flexDirection: 'row', justifyContent: 'center' },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' },
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { locale } from '@/i18n';
 import { cleanCode, RECOVERY_LENGTH, showCode } from '@/lib/codes';
 import { useAction } from '@/lib/useAction';
 import { findBackup, restoreBackup, restoreJournal, reuseCode, savedCode, type Found } from '@/services/backup';
@@ -45,7 +46,7 @@ export function RestoreForm({ kind = 'all', replaces, onDone }: { kind?: Restore
       <>
         <Card tint="green">
           <T variant="heading">We found your backup</T>
-          <T>{`Saved ${new Date(found.savedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`}</T>
+          <T>{`Saved ${new Date(found.savedAt).toLocaleDateString(locale(), { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`}</T>
           <T>{`${state.habits.length} ${state.habits.length === 1 ? 'habit' : 'habits'} and ${journal.length} journal ${journal.length === 1 ? 'entry' : 'entries'}`}</T>
         </Card>
         {replaces && kind === 'all' ? <T color={colors.streakInk}>This replaces everything in KickThat on this phone, and it cannot be undone.</T> : null}

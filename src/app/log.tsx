@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { countWord } from '@/components/GoalEditor';
@@ -64,7 +65,7 @@ function Log({ habit, today }: { habit: HabitView; today: string }) {
       </View>
       {habit.id === 'alcohol' ? (
         <T variant="small" color={colors.muted}>
-          Counted in US standard drinks, with 14 grams of alcohol each.
+          {habit.unit === 'tenGrams' ? 'One unit is 10 grams of alcohol, about three quarters of a can of beer.' : 'Counted in US standard drinks, with 14 grams of alcohol each.'}
         </T>
       ) : null}
 
@@ -76,7 +77,7 @@ function Log({ habit, today }: { habit: HabitView; today: string }) {
               <View key={use.id} style={styles.entry}>
                 <T style={styles.flex}>{shortDay(toKey(new Date(use.at)), today)}</T>
                 <T>{countWord(unit, roundAmount(use.amount))}</T>
-                <Pressable accessibilityRole="button" accessibilityLabel="Remove this entry" hitSlop={space.md} onPress={() => actions.removeUse(use.id)}>
+                <Pressable accessibilityRole="button" accessibilityLabel={tr('Remove this entry')} hitSlop={space.md} onPress={() => actions.removeUse(use.id)}>
                   <Icon name="trash" color={colors.faint} size={size.iconSmall} />
                 </Pressable>
               </View>

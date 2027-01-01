@@ -2,8 +2,9 @@ import Storage from 'expo-sqlite/kv-store';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
+import type { LanguageChoice } from '@/i18n/language';
 import type { ChallengeId } from '@/data/challenges';
-import { unitOf, type HabitId, type NicotineUnit } from '@/data/habits';
+import { unitOf, type HabitId, type UnitId } from '@/data/habits';
 import type { Normal } from '@/lib/activity';
 import { catchUp } from '@/lib/catchUp';
 import type { WatchWin } from '@/services/screenTime';
@@ -33,8 +34,8 @@ export type Tracked = {
   goal: Goal;
   /** Cut-back limits, oldest first. Empty means track only, with no target. */
   plans: CutPlan[];
-  /** How nicotine is counted, when they picked something other than times. */
-  unit?: NicotineUnit;
+  /** Set when the habit isn't counted in its usual unit, like cigarettes or Vietnamese alcohol units. */
+  unit?: UnitId;
   banked?: Banked;
   /** What they used on a normal day, and when we started comparing. */
   normal?: Normal;
@@ -49,7 +50,7 @@ export type Tracked = {
 };
 
 /** One logged use of a cut-back habit, in that habit's unit. */
-export type UseLog = { id: string; at: string; habit: HabitId; amount: number; unit?: NicotineUnit };
+export type UseLog = { id: string; at: string; habit: HabitId; amount: number; unit?: UnitId };
 export type UrgeLog = { id: string; at: string; habit: HabitId; outcome: 'won' | 'slip'; trigger?: string; helped?: string; seconds: number };
 export type SlipLog = { id: string; at: string; habit: HabitId; trigger: string; feeling: string; change: string };
 export type CheckIn = { mood: number; craving: number; note: string };
@@ -106,6 +107,7 @@ export type Backup = { on: boolean; device: string; savedAt: string | null; prob
 export type Outfit = Partial<Record<Slot, WearId | null>>;
 
 export type AppState = {
+  language: LanguageChoice;
   /** Verses and prayers. Off until they ask for it. */
   faith: boolean;
   outfit: Outfit;
@@ -148,6 +150,8 @@ export type AppState = {
   /** When the current focus session ends, in milliseconds. */
   focusUntil: number | null;
   notice: Notice | null;
+  /** The AI coach. Off until someone agrees to send it messages. */
+  coach: { on: boolean; day: DayKey; asked: number };
   online: Online;
   backup: Backup;
 };
@@ -178,6 +182,7 @@ export const initialState: AppState = {
   doctorOk: false,
   lessonsDone: [],
   faith: false,
+  language: 'auto',
   outfit: {},
   wardrobe: [],
   reminders: { pledge: true, pledgeTime: '08:00', checkIn: true, checkInTime: '21:00', notes: true },
@@ -201,6 +206,7 @@ export const initialState: AppState = {
   triggerPlans: {},
   focusUntil: null,
   notice: null,
+  coach: { on: false, day: '', asked: 0 },
   online: { on: false, name: '', shareDays: true, shareHabit: false, alerts: true, moveSecrets: [], moveNext: '', moving: false, buddies: [] },
   backup: { on: false, device: '', savedAt: null, problem: null },
 };
@@ -232,6 +238,7 @@ const hydrate = (saved: Partial<AppState>): AppState => ({
   lessonsDone: (saved.lessonsDone ?? []).map(String),
   reminders: { ...initialState.reminders, ...saved.reminders },
   blocker: { ...initialState.blocker, ...saved.blocker },
+  coach: { ...initialState.coach, ...saved.coach },
   online: { ...initialState.online, ...saved.online },
   backup: { ...initialState.backup, ...saved.backup },
 });
@@ -290,7 +297,7 @@ const updateHabit = (habits: Tracked[], id: HabitId, change: (habit: Tracked) =>
 const earned = (s: AppState, kind: Exclude<EarnKind, 'steps'>): EarnDay => addEarned(s.earn, todayKey(), kind, EARN_MINUTES[kind]);
 
 /** Cutting back, counted in this unit. Starts fresh when the goal or the unit changes. */
-const cuttingIn = (s: AppState, habit: Tracked, unit: NicotineUnit | undefined): Tracked =>
+const cuttingIn = (s: AppState, habit: Tracked, unit: UnitId | undefined): Tracked =>
   habit.goal === 'cutback' && habit.unit === unit ? habit : { ...switchGoal(s, habit, 'cutback', new Date()), unit };
 
 /* ---------- actions ---------- */
@@ -299,12 +306,12 @@ export const actions = {
   setProfile: (profile: Partial<Pick<AppState, 'name' | 'age' | 'source' | 'why'>>) => setState(() => profile),
 
   /** Picks or unpicks a habit during onboarding or from Me. */
-  toggleHabit: (id: HabitId) =>
+  toggleHabit: (id: HabitId, unit?: UnitId) =>
     setState((s) => {
       const has = s.habits.some((habit) => habit.id === id);
       const habits = has
         ? s.habits.filter((habit) => habit.id !== id)
-        : [...s.habits, { id, startedAt: new Date().toISOString(), pastRuns: [], dollarsPerWeek: 0, minutesPerDay: 0, goal: 'quit' as const, plans: [] }];
+        : [...s.habits, { id, startedAt: new Date().toISOString(), pastRuns: [], dollarsPerWeek: 0, minutesPerDay: 0, goal: 'quit' as const, plans: [], unit }];
       const focus = habits.some((habit) => habit.id === s.focus) ? s.focus : (habits[0]?.id ?? null);
       return { habits, focus };
     }),
@@ -334,7 +341,7 @@ export const actions = {
     })),
 
   /** Three days of logging first, for people who don't know their normal amount. */
-  startBaseline: (id: HabitId, unit: NicotineUnit | undefined, target: number, weeks: number) =>
+  startBaseline: (id: HabitId, unit: UnitId | undefined, target: number, weeks: number) =>
     setState((s) => ({
       habits: updateHabit(s.habits, id, (h) =>
         canStepDown(id) ? { ...cuttingIn(s, h, unit), plans: [], stepDown: undefined, baseline: { from: todayKey(), target, weeks } } : h,
@@ -342,7 +349,7 @@ export const actions = {
     })),
 
   /** Starts a step-down plan today, or tomorrow when something is already logged today. */
-  startStepDown: (id: HabitId, plan: { unit: NicotineUnit | undefined; normal: number; target: number; weeks: number }) =>
+  startStepDown: (id: HabitId, plan: { unit: UnitId | undefined; normal: number; target: number; weeks: number }) =>
     setState((s) => ({
       habits: updateHabit(s.habits, id, (h) => {
         if (!canStepDown(id)) return h;
@@ -425,6 +432,8 @@ export const actions = {
     if (Object.keys(change).length > 0) setState(() => change);
   },
 
+  setLanguage: (language: LanguageChoice) => setState(() => ({ language })),
+
   setFaith: (faith: boolean) => setState(() => ({ faith })),
 
   wear: (slot: Slot, id: WearId | null) => setState((s) => ({ outfit: { ...s.outfit, [slot]: id } })),
@@ -496,6 +505,15 @@ export const actions = {
   setPrivacy: (privacy: Partial<AppState['privacy']>) => setState((s) => ({ privacy: { ...s.privacy, ...privacy } })),
 
   setBlocker: (blocker: Partial<Blocker>) => setState((s) => ({ blocker: { ...s.blocker, ...blocker } })),
+
+  setCoach: (on: boolean) => setState((s) => ({ coach: { ...s.coach, on } })),
+
+  /** Counts a message the coach answered today. */
+  countCoach: () =>
+    setState((s) => {
+      const day = todayKey();
+      return { coach: { ...s.coach, day, asked: s.coach.day === day ? s.coach.asked + 1 : 1 } };
+    }),
 
   setOnline: (online: Partial<Online>) => setState((s) => ({ online: { ...s.online, ...online } })),
 

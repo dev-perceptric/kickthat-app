@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
+import { showAlert } from '@/i18n/alert';
+import { tr } from '@/i18n';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { Bars } from '@/components/charts/Bars';
@@ -149,7 +151,7 @@ function HoursCard({ counts, risky }: { counts: number[]; risky: RiskyWindow }) 
   const save = () => update({ schedule: { on: true, start, end } });
   const ask = () => {
     if (Platform.OS === 'web') return save();
-    Alert.alert(`Block apps from ${label}?`, 'Your picked apps will be blocked in these hours each day, and open outside them. This replaces the block hours you have now.', [
+    showAlert(`Block apps from ${label}?`, 'Your picked apps will be blocked in these hours each day, and open outside them. This replaces the block hours you have now.', [
       { text: 'Not now', style: 'cancel' },
       { text: 'Set block hours', onPress: save },
     ]);
@@ -213,7 +215,7 @@ function WeeksCard({ habit, today }: { habit: HabitView; today: DayKey }) {
             key: week.monday,
             value: week.used,
             mark: week.limit,
-            note: `${label(week.monday)}: ${week.used}${week.limit === null ? ` ${unit.many}` : ` of ${countWord(unit, week.limit)}`}`,
+            note: `${tr(label(week.monday))}: ${tr(week.limit === null ? `${week.used} ${unit.many}` : `${week.used} of ${countWord(unit, week.limit)}`)}`,
           }))}
           max={most}
           color={colors.blue}

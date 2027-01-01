@@ -38,6 +38,10 @@ const MESSAGES = {
   other_phone: 'Another phone is using this backup now.',
   journal: "Your journal can't be opened, so we can't back it up. Open the Journal to fix it first.",
   too_big: 'Your backup is too big to save.',
+  coach_limit: "That's all the messages for today. The coach is back tomorrow, and the Urge button is always here.",
+  coach_full: 'The coach is resting for now. Everything else in KickThat still works.',
+  coach_off: 'The coach is resting for now. Everything else in KickThat still works.',
+  coach_quiet: "The coach couldn't answer that one. Please try saying it another way.",
 } as const;
 type Reason = keyof typeof MESSAGES | 'offline';
 
@@ -139,6 +143,28 @@ export const call = async <T = void>(name: string, args: object = {}): Promise<T
       await forgetAccount();
       await connect();
       return run<T>(name, args);
+    });
+  } catch (error) {
+    throw error instanceof OnlineError ? error : new OnlineError('offline');
+  }
+};
+
+/** Asks a small program on our server, signed in as this phone. */
+export const callFunction = async <T>(name: string, body: object): Promise<T> => {
+  if (!onlineReady) throw new OnlineError('offline');
+  try {
+    await connect();
+    const ask = async (): Promise<T> => {
+      const { data, error } = await db().functions.invoke<T | { error: string }>(name, { body });
+      if (error || !data) throw new OnlineError('offline');
+      if (typeof data === 'object' && 'error' in data) throw toError(data.error);
+      return data as T;
+    };
+    return await ask().catch(async (error: unknown) => {
+      if (!(error instanceof OnlineError) || error.reason !== 'account_gone') throw error;
+      await forgetAccount();
+      await connect();
+      return ask();
     });
   } catch (error) {
     throw error instanceof OnlineError ? error : new OnlineError('offline');

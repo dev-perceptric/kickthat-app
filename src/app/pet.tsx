@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { Label } from '@/components/Card';
 import { Icon } from '@/components/Icon';
 import { Pet } from '@/components/Pet';
@@ -48,7 +49,7 @@ export default function PetScreen() {
                 <Pressable
                   key={item.id}
                   accessibilityRole="button"
-                  accessibilityLabel={has ? item.name : `${item.name}, locked. ${item.how}. You have ${Math.min(counts[item.by], item.need)}.`}
+                  accessibilityLabel={tr(has ? item.name : `${item.name}, locked. ${item.how}. You have ${Math.min(counts[item.by], item.need)}.`)}
                   accessibilityState={{ selected: worn, disabled: !has }}
                   disabled={!has}
                   onPress={() => actions.wear(slot, worn ? null : item.id)}

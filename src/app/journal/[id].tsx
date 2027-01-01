@@ -2,6 +2,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { locale } from '@/i18n';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { DeleteEntry } from '@/components/DeleteEntry';
@@ -58,9 +59,9 @@ function Letter({ letter }: { letter: Entry }) {
   return (
     <Screen footer={<Button label="Close" onPress={() => router.back()} />}>
       <T variant="title">A letter from you</T>
-      <T color={colors.muted}>{new Date(letter.at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</T>
+      <T color={colors.muted}>{new Date(letter.at).toLocaleDateString(locale(), { month: 'long', day: 'numeric', year: 'numeric' })}</T>
       <Card tint="green">
-        <T>{letter.text}</T>
+        <T raw>{letter.text}</T>
       </Card>
       <DeleteEntry id={letter.id} onDeleted={router.back} />
     </Screen>

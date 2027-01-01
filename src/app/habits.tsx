@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
+import { showAlert } from '@/i18n/alert';
 import { Card, Label } from '@/components/Card';
 import { Row } from '@/components/Controls';
 import { Option } from '@/components/Option';
@@ -13,7 +14,7 @@ import { colors, space } from '@/theme';
 const remove = (id: HabitId): void => {
   // Alert has no buttons on web, which is only used for previews.
   if (Platform.OS === 'web') return actions.toggleHabit(id);
-  Alert.alert(`Remove ${HABITS[id].label.toLowerCase()}?`, 'Its counter and streaks will be deleted.', [
+  showAlert(`Remove ${HABITS[id].label.toLowerCase()}?`, 'Its counter and streaks will be deleted.', [
     { text: 'Keep it', style: 'cancel' },
     { text: 'Remove', style: 'destructive', onPress: () => actions.toggleHabit(id) },
   ]);

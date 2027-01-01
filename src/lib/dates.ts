@@ -49,12 +49,18 @@ export const monthGrid = (key: DayKey): (DayKey | null)[] => {
   return [...Array.from({ length: blanks }, () => null), ...days];
 };
 
-export const monthName = (key: DayKey): string => fromKey(key).toLocaleDateString('en-US', { month: 'long' });
+/** Set from the app's language. Kept here so this file stays free of app imports. */
+let dateLocale = 'en-US';
+export const setDateLocale = (next: string): void => {
+  dateLocale = next;
+};
+
+export const monthName = (key: DayKey): string => fromKey(key).toLocaleDateString(dateLocale, { month: 'long' });
 
 export const shortDay = (key: DayKey, today: DayKey): string => {
   if (key === today) return 'Today';
   if (key === addDays(today, -1)) return 'Yesterday';
-  return fromKey(key).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  return fromKey(key).toLocaleDateString(dateLocale, { weekday: 'short', month: 'short', day: 'numeric' });
 };
 
 const MORNING_ENDS = 12;

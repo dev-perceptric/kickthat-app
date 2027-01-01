@@ -2,7 +2,7 @@
 
 Quit porn, weed, drinking, vaping or doomscrolling, or cut back on them. One day at a time.
 
-An iPhone app built with Expo (SDK 58), Expo Router and our own Swift module for Apple Screen Time. Same spirit as SayHallelujah: private and kind. Everything stays on the phone unless you turn on buddies, groups or backup.
+An iPhone app built with Expo (SDK 58), Expo Router and our own Swift module for Apple Screen Time. Same spirit as SayHallelujah: private and kind. Everything stays on the phone unless you turn on buddies, groups, backup or the AI coach.
 
 The full feature plan is in [`docs/plan.md`](docs/plan.md). The daily-use batch is in [`docs/next-build.md`](docs/next-build.md). Research on QUITTR, Brainbuddy, Relay, I Am Sober, Opal and others is in [`docs/research`](docs/research).
 
@@ -51,13 +51,19 @@ Five guided sessions, 21 minutes in all: riding out an urge, slow breathing, aft
 - **Groups:** up to 12 people, 18 and over, by code only. Wins, hard times and thoughts, with hearts, report, block and remove. Links, phone numbers and slurs are refused, and heavy words bring up the crisis lines.
 - **Backup:** days, logs and journal, locked on the phone with a recovery code. A new phone gets your buddies and groups back too.
 
-All three are off until someone turns them on. The app hides them until the server's address is set. See [`server/supabase/README.md`](server/supabase/README.md).
+- **AI coach:** Claude, for people 18 and over. 5 messages a day are free, and Plus gets 30. It can offer one tool in the app under each reply. Words that sound like a crisis or a medical emergency never go to the AI: the app answers by itself with numbers to call, in English and Vietnamese. Chats live in memory only, our server stores none of them, and there's a monthly spending limit.
+
+All four are off until someone turns them on. The app hides them until the server's address is set. See [`server/supabase/README.md`](server/supabase/README.md).
+
+### Vietnamese
+
+The whole app speaks Vietnamese, following the phone's language or the choice under Me. Money shows in đồng, alcohol is logged in đơn vị cồn (10 g), crisis lines for Vietnam come first, and a Tết plan shows up around the holiday. The recorded voices and the Siri phrases are still in English.
+
+Code and saved data stay in English, and `src/i18n` translates when something is shown. A test fails when a text has no translation yet. To see what's missing, run `node scripts/words.mjs`, then add it to `src/i18n/vi.json`. Words people write themselves need `raw` on `T`, so they're never changed.
+
+The safety and medical wording needs a native speaker and a clinician to read it before launch.
 
 Focus, the daily limit and earned minutes need a test on a real iPhone before anyone relies on them.
-
-## Not built yet
-
-- AI coach and Vietnamese.
 
 ## Run it
 

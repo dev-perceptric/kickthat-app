@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { locale } from '@/i18n';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { countWord } from '@/components/GoalEditor';
@@ -9,7 +10,7 @@ import { Option } from '@/components/Option';
 import { Screen } from '@/components/Screen';
 import { Stepper } from '@/components/Stepper';
 import { T } from '@/components/T';
-import { HABITS, NICOTINE_UNITS, unitOf, type NicotineUnit, type Unit } from '@/data/habits';
+import { HABITS, NICOTINE_UNITS, unitOf, type NicotineUnit, type Unit, type UnitId, UNITS } from '@/data/habits';
 import { dayTotals } from '@/lib/cutback';
 import { addDays, fromKey, todayKey, type DayKey } from '@/lib/dates';
 import { averageUse, buildLevels, canStepDown } from '@/lib/stepdown';
@@ -26,12 +27,11 @@ const SPEEDS = [
   { label: 'Steady', weeks: STEADY },
   { label: 'Quick', weeks: QUICK },
 ] as const;
-const NICOTINE_CHOICES = Object.keys(NICOTINE_UNITS) as NicotineUnit[];
 
 /** A starting point for the picker that leaves room for a few steps. */
 const usualAmount = (unit: Unit | undefined): number => (unit ? Math.max(unit.start, unit.step * FEWEST_STEPS) : FEWEST_STEPS);
 
-const longDay = (day: DayKey): string => fromKey(day).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
+const longDay = (day: DayKey): string => fromKey(day).toLocaleDateString(locale(), { month: 'long', day: 'numeric' });
 const capital = (word: string): string => `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
 
 /** Plans a step-down: what, how much, where to end, and how fast. Never offered for alcohol. */
@@ -45,7 +45,7 @@ function Setup({ habit }: { habit: Tracked }) {
   const plus = useApp((s) => s.plus);
   const uses = useApp((s) => s.uses);
   const { baseline } = habit;
-  const [counted, setCounted] = useState<NicotineUnit | undefined>(habit.id === 'nicotine' ? (habit.unit ?? 'cigarette') : undefined);
+  const [counted, setCounted] = useState<UnitId | undefined>(habit.id === 'nicotine' ? (habit.unit ?? 'cigarette') : habit.unit);
   const unit = unitOf({ id: habit.id, unit: counted });
   const step = unit?.step ?? 1;
   const average = baseline ? averageUse(dayTotals(uses, habit.id, habit.unit), baseline.from, todayKey(), step) : null;
@@ -64,7 +64,7 @@ function Setup({ habit }: { habit: Tracked }) {
 
   const pickUnit = (next: NicotineUnit) => {
     setCounted(next);
-    setNormal(usualAmount(NICOTINE_UNITS[next]));
+    setNormal(usualAmount(UNITS[next]));
     setTarget(0);
   };
 
@@ -84,8 +84,8 @@ function Setup({ habit }: { habit: Tracked }) {
         <>
           <Label>What do you use?</Label>
           <View style={styles.list}>
-            {NICOTINE_CHOICES.map((item) => (
-              <Option key={item} label={capital(NICOTINE_UNITS[item].many)} picked={counted === item} onPress={() => pickUnit(item)} />
+            {NICOTINE_UNITS.map((item) => (
+              <Option key={item} label={capital(UNITS[item].many)} picked={counted === item} onPress={() => pickUnit(item)} />
             ))}
           </View>
         </>
@@ -149,7 +149,7 @@ function Setup({ habit }: { habit: Tracked }) {
   );
 }
 
-function Facts({ habit, counted }: { habit: Tracked; counted: NicotineUnit | undefined }) {
+function Facts({ habit, counted }: { habit: Tracked; counted: UnitId | undefined }) {
   if (habit.id === 'scrolling') return null;
   if (habit.id === 'weed') {
     return (

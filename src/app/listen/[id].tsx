@@ -3,6 +3,7 @@ import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 
+import { tr } from '@/i18n';
 import { Button } from '@/components/Button';
 import { ProgressBar } from '@/components/Controls';
 import { Icon } from '@/components/Icon';
@@ -39,7 +40,7 @@ function Player({ session }: { session: Session }) {
     const start = async () => {
       // Plays with the phone on silent too, because someone chose to listen.
       await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix' }).catch(() => undefined);
-      player.setActiveForLockScreen(true, { title: session.title, artist: 'KickThat' });
+      player.setActiveForLockScreen(true, { title: tr(session.title), artist: 'KickThat' });
       player.play();
     };
     start().catch((error: unknown) => console.warn('Sound did not start', error));

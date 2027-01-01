@@ -6,6 +6,7 @@ import { QuizFlow } from '@/components/QuizFlow';
 import { SafetyCards } from '@/components/SafetyCards';
 import { Step } from '@/components/Step';
 import { HABITS, type HabitId, type SafetyFlag } from '@/data/habits';
+import { localUnit } from '@/i18n/units';
 import { quizQuestions } from '@/lib/onboarding';
 import { needsDoctor } from '@/lib/safety';
 import { habitCosts, safetyFlags } from '@/lib/progress';
@@ -28,11 +29,11 @@ function Flow({ id }: { id: HabitId }) {
   const [phase, setPhase] = useState<'quiz' | 'safety' | 'goal'>('quiz');
   const [flags, setFlags] = useState<SafetyFlag[]>([]);
   const [choice, setChoice] = useState<GoalChoice | null>(null);
-  const value = choice ?? startingGoal({ id, goal: 'quit', plans: [] }, true, gated);
+  const value = choice ?? startingGoal({ id, goal: 'quit', plans: [], unit: localUnit(id) }, true, gated);
 
   const add = () => {
     const state = getState();
-    if (!state.habits.some((habit) => habit.id === id)) actions.toggleHabit(id);
+    if (!state.habits.some((habit) => habit.id === id)) actions.toggleHabit(id, localUnit(id));
     actions.setHabitCosts(id, habitCosts(HABITS[id], state.answers));
     if (HABITS[id].unit) {
       if (gated) actions.setGoal(id, 'cutback');
@@ -66,7 +67,7 @@ function Flow({ id }: { id: HabitId }) {
   }
   return (
     <Step progress={GOAL_AT} title={`Your goal: ${HABITS[id].label.toLowerCase()}`} next="Add habit" onNext={add} onBack={() => setPhase(flags.length > 0 ? 'safety' : 'quiz')}>
-      <GoalEditor id={id} value={value} onChange={setChoice} gated={gated} />
+      <GoalEditor id={id} counted={localUnit(id)} value={value} onChange={setChoice} gated={gated} />
     </Step>
   );
 }

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, TextInput } from 'react-native';
 
+import { tr } from '@/i18n';
 import { Button } from '@/components/Button';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
@@ -27,7 +28,7 @@ export default function EditWhy() {
       }>
       <T variant="title">Your why</T>
       <T color={colors.muted}>We show this when an urge hits.</T>
-      <TextInput value={why} onChangeText={setWhy} multiline autoFocus style={styles.input} accessibilityLabel="Your why" />
+      <TextInput value={why} onChangeText={setWhy} multiline autoFocus style={styles.input} accessibilityLabel={tr('Your why')} />
     </Screen>
   );
 }

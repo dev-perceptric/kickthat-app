@@ -1,6 +1,8 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
+import { locale, useLanguage } from '@/i18n';
+import { tetNear } from '@/data/tet';
 import { PROMPTS } from '@/data/prompts';
 import { unitOf } from '@/data/habits';
 import { runningChallenge } from '@/lib/challenges';
@@ -16,16 +18,30 @@ import { ProgressBar } from './Controls';
 import { countWord } from './GoalEditor';
 import { T } from './T';
 
-const weekday = (day: DayKey): string => fromKey(day).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+const weekday = (day: DayKey): string => fromKey(day).toLocaleDateString(locale(), { weekday: 'long', month: 'short', day: 'numeric' });
 
 /** Today shows one extra card at most, so it stays calm: news first, then a plan, a challenge, or a journal prompt. */
 export function TodayExtra({ habit }: { habit: HabitView }) {
   const notice = useApp((s) => s.notice);
   const challenge = useApp((s) => s.challenge);
+  const { today } = useProgress();
+  const vietnamese = useLanguage() === 'vi';
   if (notice) return <NoticeCard />;
   if (habit.baseline || habit.stepDown) return <StepDownCard habit={habit} />;
   if (habit.tbreak) return <BreakCard habit={habit} />;
-  return challenge ? <ChallengeProgress /> : <PromptCard habit={habit} />;
+  if (challenge) return <ChallengeProgress />;
+  return vietnamese && tetNear(today) ? <TetCard /> : <PromptCard habit={habit} />;
+}
+
+function TetCard() {
+  return (
+    <Card tint="gold">
+      <Label color={colors.streakInk}>Tết</Label>
+      <T variant="heading">Make a plan for Tết</T>
+      <T>A few lines to say, and a plan you can keep between visits.</T>
+      <Button label="See the plan" kind="secondary" onPress={() => router.push('/tet')} />
+    </Card>
+  );
 }
 
 function NoticeCard() {

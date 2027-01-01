@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 
+import { useLanguage } from '@/i18n';
 import { useProgress } from '@/lib/useProgress';
 import { screenTime } from '@/services/screenTime';
 import { useApp } from '@/store/app';
@@ -10,11 +11,12 @@ const MS_PER_SECOND = 1000;
 export const useWidgetSync = (): void => {
   const onboarded = useApp((s) => s.onboarded);
   const { focus, pet } = useProgress();
+  const language = useLanguage();
   const quitting = focus?.goal === 'quit';
   const startedAt = focus && quitting ? new Date(focus.startedAt).getTime() / MS_PER_SECOND : 0;
   const days = quitting ? 0 : (focus?.current ?? 0);
 
   useEffect(() => {
-    if (onboarded) screenTime.setWidget({ startedAt, days, level: pet.level, language: 'en' });
-  }, [onboarded, startedAt, days, pet.level]);
+    if (onboarded) screenTime.setWidget({ startedAt, days, level: pet.level, language });
+  }, [onboarded, startedAt, days, pet.level, language]);
 };
