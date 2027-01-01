@@ -1,6 +1,7 @@
 import ExpoModulesCore
 import FamilyControls
 import SwiftUI
+import WidgetKit
 
 struct RulesRecord: Record {
   @Field var mode: String = "pause"
@@ -11,6 +12,13 @@ struct RulesRecord: Record {
   @Field var scheduleEnd: Int = 7 * 60
   @Field var title: String = ""
   @Field var subtitle: String = ""
+}
+
+struct WidgetRecord: Record {
+  /// Seconds since 1970, or 0 to show `days` as it is.
+  @Field var startedAt: Double = 0
+  @Field var days: Int = 0
+  @Field var level: Int = 1
 }
 
 public class KickThatScreenTimeModule: Module {
@@ -92,7 +100,7 @@ public class KickThatScreenTimeModule: Module {
     Function("stats") { () -> [String: Int] in
       [
         "passesToday": KickThatShared.passesToday(),
-        "backedOut": KickThatShared.defaults.integer(forKey: KickThatShared.Key.backedOut),
+        "backedOut": KickThatShared.backedOutToday(),
       ]
     }
 
@@ -100,8 +108,15 @@ public class KickThatScreenTimeModule: Module {
       KickThatShared.countBackedOut()
     }
 
+    Function("setWidget") { (widget: WidgetRecord) in
+      WidgetData.save(startedAt: widget.startedAt, days: widget.days, level: widget.level)
+      WidgetCenter.shared.reloadAllTimelines()
+    }
+
     Function("clearAll") {
       KickThatShared.clearAll()
+      WidgetData.clear()
+      WidgetCenter.shared.reloadAllTimelines()
     }
   }
 }

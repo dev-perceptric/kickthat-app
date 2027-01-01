@@ -1,6 +1,6 @@
 // What the block screen's buttons do.
-// "Breathe to open" can't open KickThat directly before iOS 26.5, so it leaves a request in the
-// App Group and sends a notification; tapping it opens the pause screen.
+// "Breathe to open" leaves a request in the App Group. From iOS 26.5 it opens KickThat directly.
+// Older versions can't, so it sends a notification; tapping it opens the pause screen.
 import ManagedSettings
 import UserNotifications
 
@@ -25,6 +25,9 @@ class ShieldActionExtension: ShieldActionDelegate {
         return .close
       }
       KickThatShared.defaults.set(Date().timeIntervalSince1970, forKey: KickThatShared.Key.passRequestedAt)
+      if #available(iOS 26.5, *) {
+        return .openParentalControlsApp
+      }
       sendOpenNotification()
       return .defer
     case .secondaryButtonPressed:

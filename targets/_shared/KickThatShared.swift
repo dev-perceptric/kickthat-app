@@ -26,6 +26,7 @@ enum KickThatShared {
     static let passUntil = "passUntil"
     static let passRequestedAt = "passRequestedAt"
     static let backedOut = "backedOut"
+    static let backedOutDay = "backedOutDay"
     static let passesDay = "passesDay"
     static let passesToday = "passesToday"
     static let title = "shieldTitle"
@@ -136,15 +137,22 @@ enum KickThatShared {
     defaults.set(today + 1, forKey: Key.passesToday)
   }
 
-  static func countBackedOut() {
-    defaults.set(defaults.integer(forKey: Key.backedOut) + 1, forKey: Key.backedOut)
+  /// Times they chose to back out today. Resets at midnight.
+  static func backedOutToday(_ now: Date = Date()) -> Int {
+    defaults.string(forKey: Key.backedOutDay) == dayKey(now) ? defaults.integer(forKey: Key.backedOut) : 0
+  }
+
+  static func countBackedOut(_ now: Date = Date()) {
+    let today = backedOutToday(now)
+    defaults.set(dayKey(now), forKey: Key.backedOutDay)
+    defaults.set(today + 1, forKey: Key.backedOut)
   }
 
   static func clearAll() {
     let center = DeviceActivityCenter()
     center.stopMonitoring()
     store.clearAllSettings()
-    for key in [Key.selection, Key.mode, Key.adultFilter, Key.scheduleOn, Key.scheduleStart, Key.scheduleEnd, Key.passUntil, Key.passRequestedAt, Key.title, Key.subtitle] {
+    for key in [Key.selection, Key.mode, Key.adultFilter, Key.scheduleOn, Key.scheduleStart, Key.scheduleEnd, Key.passUntil, Key.passRequestedAt, Key.backedOut, Key.backedOutDay, Key.passesDay, Key.passesToday, Key.title, Key.subtitle] {
       defaults.removeObject(forKey: key)
     }
   }
