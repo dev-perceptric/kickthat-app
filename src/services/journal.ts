@@ -20,6 +20,8 @@ export type Entry = {
   score: number | null;
   prompt: string | null;
   tags: string[];
+  /** The habit on Today when it was written. Letters count that habit's days. */
+  habit: string | null;
   /** Letters open at this many days. */
   opensAt: number | null;
   opened: boolean;
@@ -55,29 +57,38 @@ const newKey = async (): Promise<string> => {
 
 const fromRow = (row: Row): Entry => ({ ...row, tags: JSON.parse(row.tags) as string[], opened: row.opened === 1 });
 
-const open = async (): Promise<void> => {
-  // Web is only used for previews, so entries stay in memory there.
-  if (Platform.OS === 'web') return set({ status: 'ready' });
-  const file = await openDatabaseAsync(DB_NAME);
+/** Unlocks the file and reads it. Returns why it can't be used, or the entries. */
+const unlock = async (file: SQLiteDatabase): Promise<'off' | 'locked' | Entry[]> => {
   // `PRAGMA key` does nothing at all without SQLCipher, so this check has to come first.
   const cipher = await file.getFirstAsync<{ cipher_version: string }>('PRAGMA cipher_version');
-  if (!cipher) {
-    await file.closeAsync();
-    return set({ status: 'off' });
-  }
+  if (!cipher) return 'off';
   const key = (await SecureStore.getItemAsync(KEY_NAME)) ?? (await newKey());
   await file.execAsync(`PRAGMA key = "x'${key}'"`);
   try {
     await file.execAsync(
-      'CREATE TABLE IF NOT EXISTS entries (id TEXT PRIMARY KEY NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, score INTEGER, prompt TEXT, tags TEXT NOT NULL, opensAt INTEGER, opened INTEGER NOT NULL)',
+      'CREATE TABLE IF NOT EXISTS entries (id TEXT PRIMARY KEY NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, score INTEGER, prompt TEXT, tags TEXT NOT NULL, habit TEXT, opensAt INTEGER, opened INTEGER NOT NULL)',
     );
   } catch {
+    return 'locked';
+  }
+  return (await file.getAllAsync<Row>('SELECT * FROM entries ORDER BY at DESC')).map(fromRow);
+};
+
+const open = async (): Promise<void> => {
+  // Web is only used for previews, so entries stay in memory there.
+  if (Platform.OS === 'web') return set({ status: 'ready' });
+  const file = await openDatabaseAsync(DB_NAME);
+  // The file is closed on every other way out, because an open one can't be deleted.
+  const result = await unlock(file).catch(async (error: unknown) => {
     await file.closeAsync();
-    return set({ status: 'locked' });
+    throw error;
+  });
+  if (typeof result === 'string') {
+    await file.closeAsync();
+    return set({ status: result });
   }
   db = file;
-  const rows = await file.getAllAsync<Row>('SELECT * FROM entries ORDER BY at DESC');
-  set({ status: 'ready', entries: rows.map(fromRow) });
+  set({ status: 'ready', entries: result });
 };
 
 const load = (): void => {
@@ -104,8 +115,8 @@ export const saveEntry = async (entry: Omit<Entry, 'id' | 'at' | 'opened'> & Par
   if (Platform.OS !== 'web') {
     if (!db) throw new Error('The journal is not open');
     await db.runAsync(
-      'INSERT OR REPLACE INTO entries (id, at, kind, text, score, prompt, tags, opensAt, opened) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [full.id, full.at, full.kind, full.text, full.score, full.prompt, JSON.stringify(full.tags), full.opensAt, full.opened ? 1 : 0],
+      'INSERT OR REPLACE INTO entries (id, at, kind, text, score, prompt, tags, habit, opensAt, opened) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [full.id, full.at, full.kind, full.text, full.score, full.prompt, JSON.stringify(full.tags), full.habit, full.opensAt, full.opened ? 1 : 0],
     );
   }
   const rest = journal.entries.filter((item) => item.id !== full.id);
@@ -123,8 +134,11 @@ export const deleteJournal = async (): Promise<void> => {
   if (Platform.OS !== 'web') {
     await db?.closeAsync();
     db = null;
-    // Throws when the file was never made, which is fine here.
-    await deleteDatabaseAsync(DB_NAME).catch(() => undefined);
+    opening = undefined;
+    await deleteDatabaseAsync(DB_NAME).catch((error: unknown) => {
+      // A journal that was never opened has no file, which is fine. Anything else has to be reported.
+      if (!String(error).includes('not found')) throw error;
+    });
     await SecureStore.deleteItemAsync(KEY_NAME);
   }
   opening = undefined;

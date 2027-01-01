@@ -48,7 +48,7 @@ function Setup({ habit }: { habit: Tracked }) {
   const [counted, setCounted] = useState<NicotineUnit | undefined>(habit.id === 'nicotine' ? (habit.unit ?? 'cigarette') : undefined);
   const unit = unitOf({ id: habit.id, unit: counted });
   const step = unit?.step ?? 1;
-  const average = baseline ? averageUse(dayTotals(uses, habit.id, habit.unit), todayKey(), step) : null;
+  const average = baseline ? averageUse(dayTotals(uses, habit.id, habit.unit), baseline.from, todayKey(), step) : null;
   const [normal, setNormal] = useState(average ?? usualAmount(unit));
   const [unsure, setUnsure] = useState(false);
   const [target, setTarget] = useState(baseline?.target ?? 0);

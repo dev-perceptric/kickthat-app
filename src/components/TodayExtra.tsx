@@ -3,10 +3,10 @@ import { View } from 'react-native';
 
 import { PROMPTS } from '@/data/prompts';
 import { unitOf } from '@/data/habits';
-import { challengeView } from '@/lib/challenges';
+import { runningChallenge } from '@/lib/challenges';
 import { dayTotals } from '@/lib/cutback';
 import { dayOfYear, fromKey, type DayKey } from '@/lib/dates';
-import { averageUse, BASELINE_DAYS, breakDay, currentLevel, nextStepDay } from '@/lib/stepdown';
+import { averageUse, BASELINE_DAYS, breakDay, currentLevel, loggedSince, nextStepDay, waitingForLog } from '@/lib/stepdown';
 import { useProgress, type HabitView } from '@/lib/useProgress';
 import { actions, useApp } from '@/store/app';
 import { colors, space } from '@/theme';
@@ -51,8 +51,8 @@ function StepDownCard({ habit }: { habit: HabitView }) {
 
   if (habit.baseline) {
     const totals = dayTotals(uses, habit.id, habit.unit);
-    const ready = averageUse(totals, today, unit.step);
-    const logged = [...totals.keys()].filter((day) => day < today).length;
+    const ready = averageUse(totals, habit.baseline.from, today, unit.step);
+    const logged = loggedSince(totals, habit.baseline.from, today).length;
     return (
       <Card tint="green">
         <Label color={colors.greenInk}>Step-down plan</Label>
@@ -70,11 +70,14 @@ function StepDownCard({ habit }: { habit: HabitView }) {
   const plan = habit.stepDown;
   if (!plan) return null;
   const next = plan.levels[plan.index + 1];
+  const waiting = waitingForLog(plan, dayTotals(uses, habit.id, habit.unit), today);
   return (
     <Card tint="green">
       <Label color={colors.greenInk}>{`Step ${plan.index + 1} of ${plan.levels.length}`}</Label>
       <T variant="heading" color={colors.greenInk}>{`${countWord(unit, currentLevel(plan))} a day`}</T>
-      {next === undefined ? null : (
+      {next === undefined ? null : waiting ? (
+        <T color={colors.greenInk}>{'Your week is nearly settled. If you used yesterday, log it today. Your next step depends on it.'}</T>
+      ) : (
         <T color={colors.greenInk}>{`Next step: ${next === 0 ? 'zero' : countWord(unit, next)}, on ${weekday(nextStepDay(plan))} if this week goes mostly to plan.`}</T>
       )}
       <Button label="This step feels too big" kind="ghost" onPress={() => actions.easeStepDown(habit.id)} />
@@ -98,17 +101,8 @@ function BreakCard({ habit }: { habit: HabitView }) {
 
 /** The running challenge, with a tap for the ones we can't count. */
 export function ChallengeProgress() {
-  const active = useApp((s) => s.challenge);
-  const pledgedDays = useApp((s) => s.pledgedDays);
-  const doneDays = useApp((s) => s.doneDays);
-  const checkIns = useApp((s) => s.checkIns);
-  const uses = useApp((s) => s.uses);
-  const slips = useApp((s) => s.slips);
-  const urges = useApp((s) => s.urges);
-  const lessonsDone = useApp((s) => s.lessonsDone);
-  const { focus, today } = useProgress();
-  if (!active) return null;
-  const view = challengeView(active, { pledgedDays, doneDays, checkIns, uses, slips, urges, lessonsDone, currentDays: focus?.current ?? 0 }, today);
+  const state = useApp((s) => s);
+  const view = runningChallenge(state, new Date());
   if (!view) return null;
   const { challenge, count, tickedToday } = view;
   return (

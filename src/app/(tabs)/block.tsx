@@ -133,7 +133,7 @@ export default function Block() {
 
       <Card>
         <Row label="Block hours">
-          <Toggle label="Block hours" on={blocker.schedule.on} onChange={(on) => plusOnly({ schedule: { ...blocker.schedule, on } })} />
+          <Toggle label="Block hours" on={blocker.schedule.on} onChange={(on) => (on ? plusOnly : update)({ schedule: { ...blocker.schedule, on } })} />
         </Row>
         {blocker.schedule.on ? (
           <View style={styles.list}>
@@ -158,7 +158,7 @@ export default function Block() {
 
       <Card>
         <Row label="Daily limit">
-          <Toggle label="Daily limit" on={limit.on} onChange={(on) => plusOnly({ dailyLimit: { ...limit, on } })} />
+          <Toggle label="Daily limit" on={limit.on} onChange={(on) => (on ? plusOnly : update)({ dailyLimit: { ...limit, on } })} />
         </Row>
         {limit.on ? (
           <Stepper

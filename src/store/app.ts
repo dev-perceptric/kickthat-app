@@ -13,7 +13,7 @@ import { addEarned, EARN_MINUTES, spend, stepMinutes, type EarnDay, type EarnKin
 import type { FilterLock } from '@/lib/filterLock';
 import { switchGoal } from '@/lib/goals';
 import { daysBetween, type Banked } from '@/lib/progress';
-import { buildLevels, currentLevel, easeStep, type Break, type StepDown } from '@/lib/stepdown';
+import { buildLevels, canStepDown, currentLevel, easeStep, type Break, type StepDown } from '@/lib/stepdown';
 
 export type Goal = 'quit' | 'cutback';
 
@@ -284,13 +284,16 @@ export const actions = {
   /** Three days of logging first, for people who don't know their normal amount. */
   startBaseline: (id: HabitId, unit: NicotineUnit | undefined, target: number, weeks: number) =>
     setState((s) => ({
-      habits: updateHabit(s.habits, id, (h) => ({ ...cuttingIn(s, h, unit), plans: [], stepDown: undefined, baseline: { from: todayKey(), target, weeks } })),
+      habits: updateHabit(s.habits, id, (h) =>
+        canStepDown(id) ? { ...cuttingIn(s, h, unit), plans: [], stepDown: undefined, baseline: { from: todayKey(), target, weeks } } : h,
+      ),
     })),
 
   /** Starts a step-down plan today, or tomorrow when something is already logged today. */
   startStepDown: (id: HabitId, plan: { unit: NicotineUnit | undefined; normal: number; target: number; weeks: number }) =>
     setState((s) => ({
       habits: updateHabit(s.habits, id, (h) => {
+        if (!canStepDown(id)) return h;
         const today = todayKey();
         const weekStart = dayTotals(s.uses, id, plan.unit).get(today) ? addDays(today, 1) : today;
         const levels = buildLevels(plan.normal, plan.target, plan.weeks, unitOf({ id, unit: plan.unit })?.step ?? 1);
@@ -337,7 +340,7 @@ export const actions = {
   setRules: (id: HabitId, rules: string) =>
     setState((s) => ({ habits: updateHabit(s.habits, id, (h) => ({ ...switchGoal(s, h, 'cutback', new Date()), rules })) })),
 
-  startChallenge: (id: ChallengeId) => setState((s) => ({ challenge: { id, from: todayKey(), ticks: [], base: s.lessonsDone.length } })),
+  startChallenge: (id: ChallengeId) => setState((s) => ({ challenge: { id, from: todayKey(), ticks: [], base: s.lessonsDone.length, habit: s.focus ?? undefined } })),
 
   stopChallenge: () => setState(() => ({ challenge: null })),
 

@@ -8,7 +8,7 @@ import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
 import { ChallengeProgress } from '@/components/TodayExtra';
 import { CHALLENGES, type Challenge } from '@/data/challenges';
-import { useNeedsDoctor } from '@/lib/onboarding';
+import { challengeOpen } from '@/lib/challenges';
 import { useProgress } from '@/lib/useProgress';
 import { actions, useApp } from '@/store/app';
 import { colors, space } from '@/theme';
@@ -26,13 +26,12 @@ export default function Challenges() {
   const plus = useApp((s) => s.plus);
   const active = useApp((s) => s.challenge);
   const badges = useApp((s) => s.badges);
-  const gated = useNeedsDoctor('alcohol');
-  const { focus, byId } = useProgress();
+  const state = useApp((s) => s);
+  const { focus } = useProgress();
 
   const open = CHALLENGES.filter((item) => {
     if (item.id === active?.id) return false;
-    // A dry month is a cold stop, so it's only for people tracking alcohol who don't need a doctor first.
-    if (item.id === 'dryMonth') return byId('alcohol') !== undefined && !gated;
+    if (!challengeOpen(item.id, focus?.id, state)) return false;
     if (item.id === 'firstWeek') return (focus?.current ?? 0) < item.goal;
     return true;
   });

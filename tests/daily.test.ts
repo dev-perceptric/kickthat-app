@@ -83,8 +83,8 @@ describe('step-down', () => {
     assert.equal(easeStep({ levels: [2, 1], index: 1, weekStart: key(1) }, 3, 1, key(3)), null);
   });
   it('averages only after three logged days', () => {
-    assert.equal(averageUse(logs([1, 2], 10), key(4), 1), null);
-    assert.equal(averageUse(logs([1, 2, 3, 4], 10), key(4), 1), 10);
+    assert.equal(averageUse(logs([1, 2], 10), key(1), key(4), 1), null);
+    assert.equal(averageUse(logs([1, 2, 3, 4], 10), key(1), key(4), 1), 10);
   });
   it('counts a break and ends it after the last day', () => {
     assert.deepEqual(breakDay({ from: key(1), days: 21 }, key(9)), { day: 9, done: false });
@@ -143,7 +143,7 @@ describe('goal changes', () => {
   const now = new Date(2026, 11, 20, 12);
   const weed: Tracked = { id: 'weed', startedAt: at(1, 9), pastRuns: [], dollarsPerWeek: 70, minutesPerDay: 0, goal: 'cutback', plans: [{ from: key(1), dailyMax: 4, freeDays: 0 }] };
   const state = (change: Partial<AppState>): AppState => ({
-    onboarded: true, habits: [weed], focus: 'weed', uses: [], pledgedDays: [], doneDays: [], checkIns: {}, slips: [], urges: [], lessonsDone: [],
+    onboarded: true, habits: [weed], focus: 'weed', answers: {}, doctorOk: false, uses: [], pledgedDays: [], doneDays: [], checkIns: {}, slips: [], urges: [], lessonsDone: [],
     challenge: null, badges: [], earn: { day: '', got: {}, spent: 0 }, focusUntil: null, notice: null, ...change,
   }) as unknown as AppState;
   const uses = (days: number[], amount: number) => days.map((day) => ({ id: String(day), at: at(day, 9), habit: 'weed' as const, amount }));

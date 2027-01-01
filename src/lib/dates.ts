@@ -21,6 +21,13 @@ export const todayKey = (): DayKey => toKey(new Date());
 
 export const addDays = (key: DayKey, days: number): DayKey => toKey(new Date(fromKey(key).getTime() + days * MS_PER_DAY));
 
+/** The same time on the day before. Clock changes make some days 23 or 25 hours long, so this can't subtract 24 hours. */
+export const dayBefore = (date: Date): Date => {
+  const before = new Date(date);
+  before.setDate(before.getDate() - 1);
+  return before;
+};
+
 export const monthKey = (key: DayKey): string => key.slice(0, key.lastIndexOf('-'));
 
 /** Monday-first week that contains the given day. */

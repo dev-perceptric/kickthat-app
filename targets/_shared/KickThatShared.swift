@@ -14,6 +14,8 @@ enum KickThatShared {
   static let passActivity = DeviceActivityName("kickthat.pass")
   static let focusActivity = DeviceActivityName("kickthat.focus")
   static let limitActivity = DeviceActivityName("kickthat.limit")
+  /// Wakes once at midnight to lift a limit that was turned off or changed after it was reached.
+  static let resetActivity = DeviceActivityName("kickthat.reset")
   static let limitEvent = DeviceActivityEvent.Name("kickthat.limit")
 
   /// iOS 26 can report a limit as reached almost at once. The shortest limit is 15 minutes, so that can't be real.
@@ -48,6 +50,7 @@ enum KickThatShared {
     static let falseAlarms = "falseAlarms"
     static let falseAlarmDay = "falseAlarmDay"
     static let extraDay = "extraDay"
+    static let wipeAfterFocus = "wipeAfterFocus"
     static let subtitle = "shieldSubtitle"
   }
 
@@ -57,7 +60,9 @@ enum KickThatShared {
   }
 
   static func saveSelection(_ selection: FamilyActivitySelection) {
-    if let data = try? JSONEncoder().encode(selection) { defaults.set(data, forKey: Key.selection) }
+    guard let data = try? JSONEncoder().encode(selection) else { return }
+    defaults.set(data, forKey: Key.selection)
+    defaults.removeObject(forKey: Key.wipeAfterFocus)
   }
 
   static func count(_ selection: FamilyActivitySelection) -> Int {
@@ -112,6 +117,9 @@ enum KickThatShared {
   }
 
   static func reconcile(now: Date = Date()) {
+    if defaults.bool(forKey: Key.wipeAfterFocus), !focusOpen(now) {
+      for key in [Key.selection, Key.focusUntil, Key.focusKeepsApps, Key.wipeAfterFocus] { defaults.removeObject(forKey: key) }
+    }
     if let selection = loadSelection(), shouldShield(now) {
       store.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens
       store.shield.applicationCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
@@ -193,14 +201,27 @@ enum KickThatShared {
     if until - now.timeIntervalSince1970 < 60 { defaults.set(0, forKey: Key.focusUntil) }
   }
 
+  /// Stopping an old pass can report it as ended. Only the pass that is really over gets cleared.
+  static func passEnded(now: Date = Date()) {
+    let until = defaults.double(forKey: Key.passUntil)
+    if until - now.timeIntervalSince1970 < 60 { defaults.set(0, forKey: Key.passUntil) }
+  }
+
   /// Counts use of the picked apps from midnight. Starting again resets the count, so it only happens when something changed.
   static func syncLimit(force: Bool = false, now: Date = Date()) {
     let minutes = defaults.integer(forKey: Key.limitMinutes)
-    guard force || minutes != defaults.integer(forKey: Key.armedMinutes) else { return }
     let center = DeviceActivityCenter()
+    let selection = loadSelection() ?? FamilyActivitySelection()
+    let wanted = minutes > 0 && count(selection) > 0
+    // Screen Time drops its activities when access is turned off, so a missing one is started again too.
+    let missing = wanted && !center.activities.contains(limitActivity)
+    guard force || missing || minutes != defaults.integer(forKey: Key.armedMinutes) else { return }
     center.stopMonitoring([limitActivity])
     defaults.set(minutes, forKey: Key.armedMinutes)
-    guard minutes > 0, let selection = loadSelection(), count(selection) > 0 else { return }
+    if limitHit(now), let midnight = Calendar.current.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) {
+      wake(resetActivity, at: midnight)
+    }
+    guard wanted else { return }
     let event = DeviceActivityEvent(
       applications: selection.applicationTokens,
       categories: selection.categoryTokens,
@@ -262,12 +283,22 @@ enum KickThatShared {
     defaults.set(today + 1, forKey: Key.backedOut)
   }
 
-  static func clearAll() {
+  /// Deletes everything. A running focus session still ends on time, so deleting data is no way out of one.
+  /// The picked apps are only kept until then, and reconcile() removes them.
+  static func clearAll(now: Date = Date()) {
     let center = DeviceActivityCenter()
-    center.stopMonitoring()
-    store.clearAllSettings()
-    for key in [Key.selection, Key.mode, Key.adultFilter, Key.scheduleOn, Key.scheduleStart, Key.scheduleEnd, Key.passUntil, Key.passRequestedAt, Key.backedOut, Key.backedOutDay, Key.passesDay, Key.passesToday, Key.title, Key.subtitle, Key.focusUntil, Key.focusKeepsApps, Key.limitMinutes, Key.armedMinutes, Key.limitArmedAt, Key.limitHitDay, Key.falseAlarms, Key.falseAlarmDay, Key.extraDay] {
+    let focusing = focusOpen(now)
+    if focusing {
+      center.stopMonitoring([scheduleActivity, passActivity, limitActivity, resetActivity])
+      defaults.set(true, forKey: Key.wipeAfterFocus)
+    } else {
+      center.stopMonitoring()
+      store.clearAllSettings()
+      for key in [Key.selection, Key.focusUntil, Key.focusKeepsApps, Key.wipeAfterFocus] { defaults.removeObject(forKey: key) }
+    }
+    for key in [Key.mode, Key.adultFilter, Key.scheduleOn, Key.scheduleStart, Key.scheduleEnd, Key.passUntil, Key.passRequestedAt, Key.backedOut, Key.backedOutDay, Key.passesDay, Key.passesToday, Key.title, Key.subtitle, Key.limitMinutes, Key.armedMinutes, Key.limitArmedAt, Key.limitHitDay, Key.falseAlarms, Key.falseAlarmDay, Key.extraDay] {
       defaults.removeObject(forKey: key)
     }
+    if focusing { reconcile(now: now) }
   }
 }

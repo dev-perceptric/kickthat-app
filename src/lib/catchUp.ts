@@ -1,12 +1,10 @@
 /* Pure rules for moving things up to now. No runtime imports with the @ alias, so node tests can load this file. */
 import type { AppState, Notice, Tracked } from '@/store/app';
-import { activeDays } from './activity';
-import { challengeView } from './challenges';
+import { runningChallenge } from './challenges';
 import { dayTotals } from './cutback';
 import { toKey, type DayKey } from './dates';
 import { addEarned, EARN_MINUTES } from './earn';
 import { switchGoal } from './goals';
-import { statsFor } from './progress';
 import { advance, currentLevel } from './stepdown';
 
 const AT_ZERO: Notice = { title: 'You reached zero', text: 'You stepped down all the way. Your day counter starts now, and every day before this still counts.' };
@@ -21,16 +19,11 @@ const moveHabit = (s: AppState, habit: Tracked, now: Date): { habit: Tracked; no
   return plan === habit.stepDown ? { habit } : { habit: { ...habit, plans, stepDown: plan } };
 };
 
-/** Days in the current run of the habit shown on Today. */
-const focusDays = (s: AppState, now: Date): number => {
-  const habit = s.habits.find((item) => item.id === s.focus) ?? s.habits[0];
-  return habit ? statsFor(habit, s.uses, now, activeDays(s)).current : 0;
-};
-
 const finishedChallenge = (s: AppState, now: Date, today: DayKey): Partial<AppState> => {
   if (!s.challenge) return {};
-  const view = challengeView(s.challenge, { ...s, currentDays: focusDays(s, now) }, today);
-  if (!view?.done) return {};
+  const view = runningChallenge(s, now);
+  if (!view) return { challenge: null };
+  if (!view.done) return {};
   return {
     challenge: null,
     badges: [...s.badges, { id: s.challenge.id, day: today }],

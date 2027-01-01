@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { GoalEditor, startingGoal, type GoalChoice } from '@/components/GoalEditor';
 import { Step } from '@/components/Step';
 import { HABITS, type HabitId } from '@/data/habits';
-import { goNext, needsDoctor, progressAt, withGoals } from '@/lib/onboarding';
+import { goNext, progressAt, withGoals } from '@/lib/onboarding';
+import { needsDoctor } from '@/lib/safety';
 import { actions, getState } from '@/store/app';
 
 /** Quit or cut back, one screen for each habit that offers both. */

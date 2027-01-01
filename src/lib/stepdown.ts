@@ -40,6 +40,20 @@ const weekWentWell = (plan: StepDown, totals: DayTotals): boolean => {
   return logged && days.filter((day) => (totals.get(day) ?? 0) <= level(plan)).length >= GOOD_DAYS;
 };
 
+const lastDay = (plan: StepDown): DayKey => addDays(plan.weekStart, DAYS_PER_WEEK - 1);
+
+/** True when the week only passes if its last day went well, and nothing is logged for that day. */
+const hangsOnLastDay = (plan: StepDown, totals: DayTotals): boolean =>
+  !totals.has(lastDay(plan)) && weekWentWell(plan, totals) && !weekWentWell(plan, new Map([...totals, [lastDay(plan), Infinity]]));
+
+/** When the next week can start. Yesterday can still be logged, so a week that hangs on it gets one more day. */
+const nextStart = (plan: StepDown, totals: DayTotals): DayKey => addDays(nextStepDay(plan), hangsOnLastDay(plan, totals) ? 1 : 0);
+
+const isLast = (plan: StepDown): boolean => plan.index >= plan.levels.length - 1;
+
+/** True on the one extra day when logging yesterday still decides the next step. */
+export const waitingForLog = (plan: StepDown, totals: DayTotals, today: DayKey): boolean => !isLast(plan) && today === nextStepDay(plan) && hangsOnLastDay(plan, totals);
+
 export type Advanced = {
   plan: StepDown;
   /** Limits that came into force since the last check. */
@@ -48,15 +62,13 @@ export type Advanced = {
   finished: boolean;
 };
 
-const isLast = (plan: StepDown): boolean => plan.index >= plan.levels.length - 1;
-
 /** Moves the plan up to today, one finished week at a time. Hard weeks repeat, and nothing ever goes back up. */
 export const advance = (plan: StepDown, totals: DayTotals, today: DayKey): Advanced => {
   let next = plan;
   const limits: CutPlan[] = [];
-  while (!isLast(next) && today >= nextStepDay(next)) {
+  while (!isLast(next) && today >= nextStart(next, totals)) {
     const moved = weekWentWell(next, totals);
-    next = { ...next, index: next.index + (moved ? 1 : 0), weekStart: nextStepDay(next) };
+    next = { ...next, index: next.index + (moved ? 1 : 0), weekStart: nextStart(next, totals) };
     if (moved) limits.push({ from: next.weekStart, dailyMax: level(next), freeDays: 0 });
   }
   return { plan: next, limits, finished: isLast(next) };
@@ -70,9 +82,13 @@ export const easeStep = (plan: StepDown, normal: number, step: number, today: Da
   return { levels: [...plan.levels.slice(0, plan.index), between, ...plan.levels.slice(plan.index)], index: plan.index, weekStart: today };
 };
 
-/** Average on the days that have a log, before today. Null until there are enough of them. */
-export const averageUse = (totals: DayTotals, today: DayKey, step: number): number | null => {
-  const days = [...totals].filter(([day]) => day < today).map(([, amount]) => amount);
+/** Days with a log from the start of logging up to yesterday. */
+export const loggedSince = (totals: DayTotals, from: DayKey, today: DayKey): number[] =>
+  [...totals].filter(([day]) => day >= from && day < today).map(([, amount]) => amount);
+
+/** Average on those days. Null until there are enough of them. */
+export const averageUse = (totals: DayTotals, from: DayKey, today: DayKey, step: number): number | null => {
+  const days = loggedSince(totals, from, today);
   if (days.length < BASELINE_DAYS) return null;
   return Math.max(step, roundTo(days.reduce((sum, amount) => sum + amount, 0) / days.length, step));
 };

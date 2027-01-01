@@ -44,6 +44,7 @@ export default function Me() {
   const privacy = useApp((s) => s.privacy);
   const reminders = useApp((s) => s.reminders);
   const habits = useApp((s) => s.habits);
+  const focusUntil = useApp((s) => s.focusUntil);
 
   const setReminder = async (change: Partial<Reminders>) => {
     actions.setReminders(change);
@@ -64,7 +65,7 @@ export default function Me() {
   };
 
   const deleteAll = () =>
-    Alert.alert('Delete all your data?', 'Your counters, logs, journal and settings will be removed from this phone. This cannot be undone. It does not cancel a subscription.', [
+    Alert.alert('Delete all your data?', `Your counters, logs, journal and settings will be removed from this phone. This cannot be undone. It does not cancel a subscription.${focusUntil ? ' Your focus session still runs to its end, and then your picked apps are forgotten too.' : ''}`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',

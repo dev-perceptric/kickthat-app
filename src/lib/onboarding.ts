@@ -2,7 +2,8 @@ import { router, type Href } from 'expo-router';
 
 import { AGE_RANGES, HABITS, MOOD_QUESTION, type HabitId, type QuizQuestion } from '@/data/habits';
 import { safetyFlags } from '@/lib/progress';
-import { actions, getState, useApp, type AppState } from '@/store/app';
+import { needsDoctor } from '@/lib/safety';
+import { actions, getState, useApp } from '@/store/app';
 
 const ORDER = ['index', 'habits', 'you', 'source', 'quiz', 'triggers', 'results', 'safety', 'goal', 'why', 'reminders', 'blocker', 'pledge', 'paywall'] as const;
 
@@ -24,12 +25,6 @@ export const currentFlags = () => {
     s.answers,
   );
 };
-
-/** True when an alcohol answer raised the withdrawal warning, even if a doctor is helping now. */
-export const alcoholFlag = (answers: AppState['answers']): boolean => safetyFlags(quizQuestions(['alcohol']), answers).includes('alcoholWithdrawal');
-
-/** True when stopping alcohol suddenly could be dangerous and no doctor is involved yet. No quit plan or limit is offered then. */
-export const needsDoctor = (id: HabitId, s: Pick<AppState, 'answers' | 'doctorOk'>): boolean => id === 'alcohol' && !s.doctorOk && alcoholFlag(s.answers);
 
 export const useNeedsDoctor = (id: HabitId | undefined): boolean => useApp((s) => id !== undefined && needsDoctor(id, s));
 

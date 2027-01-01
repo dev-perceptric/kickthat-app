@@ -6,7 +6,8 @@ import { QuizFlow } from '@/components/QuizFlow';
 import { SafetyCards } from '@/components/SafetyCards';
 import { Step } from '@/components/Step';
 import { HABITS, type HabitId, type SafetyFlag } from '@/data/habits';
-import { needsDoctor, quizQuestions } from '@/lib/onboarding';
+import { quizQuestions } from '@/lib/onboarding';
+import { needsDoctor } from '@/lib/safety';
 import { habitCosts, safetyFlags } from '@/lib/progress';
 import { actions, getState, useApp } from '@/store/app';
 

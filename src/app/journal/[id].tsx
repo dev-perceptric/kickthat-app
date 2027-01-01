@@ -1,9 +1,10 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
+import { DeleteEntry } from '@/components/DeleteEntry';
 import { Input } from '@/components/Input';
 import { Option } from '@/components/Option';
 import { Screen } from '@/components/Screen';
@@ -11,10 +12,11 @@ import { T } from '@/components/T';
 import { promptFor } from '@/components/TodayExtra';
 import { MOODS } from '@/data/support';
 import { mentionsCrisis } from '@/lib/crisis';
+import { freeEntriesLeft } from '@/lib/journalLimit';
 import { MILESTONES } from '@/lib/progress';
 import { useProgress } from '@/lib/useProgress';
-import { removeEntry, saveEntry, useJournal, type Entry, type EntryKind } from '@/services/journal';
-import { actions } from '@/store/app';
+import { saveEntry, useJournal, type Entry, type EntryKind } from '@/services/journal';
+import { actions, useApp } from '@/store/app';
 import { colors, space } from '@/theme';
 
 const DREAM_TAGS = ['Vivid', 'Strange', 'Scary'];
@@ -35,7 +37,17 @@ export default function JournalEntry() {
   const entry = entries.find((item) => item.id === params.id);
   if (status !== 'ready' || (params.id !== 'new' && !entry)) return null;
   if (entry?.kind === 'letter') return <Letter letter={entry} />;
-  return <Editor entry={entry} kind={entry?.kind ?? params.kind ?? 'entry'} startPrompt={entry ? entry.prompt : (params.prompt ?? null)} />;
+  if (entry) return <Editor entry={entry} kind={entry.kind} startPrompt={entry.prompt} />;
+  return <NewEntry kind={params.kind ?? 'entry'} prompt={params.prompt ?? null} />;
+}
+
+/** Checks the free limit once, on the way in. Saving the last free entry must not close the screen on them. */
+function NewEntry({ kind, prompt }: { kind: EntryKind; prompt: string | null }) {
+  const plus = useApp((s) => s.plus);
+  const { entries } = useJournal();
+  const { today } = useProgress();
+  const [full] = useState(() => !plus && kind !== 'letter' && freeEntriesLeft(entries, today) === 0);
+  return full && !plus ? <Redirect href="/paywall" /> : <Editor kind={kind} startPrompt={prompt} />;
 }
 
 function Letter({ letter }: { letter: Entry }) {
@@ -50,7 +62,7 @@ function Letter({ letter }: { letter: Entry }) {
       <Card tint="green">
         <T>{letter.text}</T>
       </Card>
-      <DeleteButton id={letter.id} />
+      <DeleteEntry id={letter.id} onDeleted={router.back} />
     </Screen>
   );
 }
@@ -69,7 +81,7 @@ function Editor({ entry, kind, startPrompt }: { entry?: Entry; kind: EntryKind; 
 
   const save = async () => {
     try {
-      await saveEntry({ ...entry, kind, text: text.trim(), score, tags, prompt, opensAt: kind === 'letter' ? opensAt : null });
+      await saveEntry({ ...entry, kind, text: text.trim(), score, tags, prompt, habit: entry?.habit ?? focus?.id ?? null, opensAt: kind === 'letter' ? opensAt : null });
     } catch {
       return setFailed(true);
     }
@@ -147,24 +159,9 @@ function Editor({ entry, kind, startPrompt }: { entry?: Entry; kind: EntryKind; 
         </>
       ) : null}
       <Button label="Need help now?" kind="ghost" onPress={() => router.push('/crisis')} />
-      {entry ? <DeleteButton id={entry.id} /> : null}
+      {entry ? <DeleteEntry id={entry.id} onDeleted={router.back} /> : null}
     </Screen>
   );
-}
-
-function DeleteButton({ id }: { id: string }) {
-  const remove = async () => {
-    await removeEntry(id);
-    router.back();
-  };
-  const ask = () => {
-    if (Platform.OS === 'web') return remove();
-    Alert.alert('Delete this entry?', 'This cannot be undone.', [
-      { text: 'Keep it', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: remove },
-    ]);
-  };
-  return <Button label="Delete" icon="trash" kind="ghost" onPress={ask} />;
 }
 
 const HALF_WIDTH = '47%';

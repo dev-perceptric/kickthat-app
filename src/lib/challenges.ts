@@ -1,10 +1,14 @@
-/* Pure rules for challenges. No imports with the @ alias, so node tests can load this file. */
+/* Pure rules for challenges. No runtime imports with the @ alias, so node tests can load this file. */
 import { CHALLENGES, MOVED, type Challenge, type ChallengeId } from '../data/challenges';
+import type { AppState } from '@/store/app';
+import type { HabitId } from '../data/habits';
 import { activeDays } from './activity';
 import { addDays, toKey, type DayKey } from './dates';
+import { statsFor } from './progress';
+import { needsDoctor } from './safety';
 
-/** `base` is how many lessons were done at the start. */
-export type ActiveChallenge = { id: ChallengeId; from: DayKey; ticks: DayKey[]; base: number };
+/** `base` is how many lessons were done at the start. `habit` is the one on Today then, and First 7 days counts it. */
+export type ActiveChallenge = { id: ChallengeId; from: DayKey; ticks: DayKey[]; base: number; habit?: HabitId };
 
 type Logs = {
   pledgedDays: DayKey[];
@@ -14,7 +18,7 @@ type Logs = {
   slips: { at: string; habit: string }[];
   urges: { at: string; outcome: string; helped?: string }[];
   lessonsDone: number[];
-  /** Days in the current run of the habit on Today. */
+  /** Days in the current run of the habit First 7 days counts. */
   currentDays: number;
 };
 
@@ -55,4 +59,22 @@ export const challengeView = (active: ActiveChallenge, logs: Logs, today: DayKey
   if (!challenge) return null;
   const count = Math.max(0, Math.min(challenge.goal, countFor(active, logs, today)));
   return { challenge, count, done: count >= challenge.goal, tickedToday: active.ticks.includes(today) };
+};
+
+/** Someone who needs a doctor before they stop drinking never gets a goal or a reward for drinking less. */
+export const challengeOpen = (id: ChallengeId, habit: HabitId | undefined, s: AppState): boolean => {
+  const risky = needsDoctor('alcohol', s);
+  if (id === 'dryMonth') return !risky && s.habits.some((item) => item.id === 'alcohol');
+  return !(id === 'firstWeek' && habit === 'alcohol' && risky);
+};
+
+/** The running challenge with its count right now, or null when there is none or it isn't safe for them anymore. */
+export const runningChallenge = (s: AppState, now: Date): ChallengeView | null => {
+  const active = s.challenge;
+  if (!active) return null;
+  const habitId = active.habit ?? s.focus ?? undefined;
+  if (!challengeOpen(active.id, habitId, s)) return null;
+  const habit = s.habits.find((item) => item.id === habitId);
+  const urges = needsDoctor('alcohol', s) ? s.urges.filter((urge) => urge.habit !== 'alcohol') : s.urges;
+  return challengeView(active, { ...s, urges, currentDays: habit ? statsFor(habit, s.uses, now, activeDays(s)).current : 0 }, toKey(now));
 };

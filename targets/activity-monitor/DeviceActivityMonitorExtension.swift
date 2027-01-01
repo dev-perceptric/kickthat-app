@@ -13,9 +13,7 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
 
   override func intervalDidEnd(for activity: DeviceActivityName) {
     super.intervalDidEnd(for: activity)
-    if activity == KickThatShared.passActivity {
-      KickThatShared.defaults.set(0, forKey: KickThatShared.Key.passUntil)
-    }
+    if activity == KickThatShared.passActivity { KickThatShared.passEnded() }
     if activity == KickThatShared.focusActivity { KickThatShared.focusEnded() }
     KickThatShared.reconcile()
   }

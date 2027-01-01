@@ -11,15 +11,14 @@ import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
 import { unitOf } from '@/data/habits';
 import { roundAmount } from '@/lib/cutback';
-import { addDays, shortDay, toKey } from '@/lib/dates';
+import { addDays, dayBefore, shortDay, toKey } from '@/lib/dates';
 import { useProgress, type HabitView } from '@/lib/useProgress';
 import { actions, useApp } from '@/store/app';
 import { colors, size, space } from '@/theme';
 
-const MS_PER_DAY = 86_400_000;
 const RECENT_DAYS = 7;
 
-const momentFor = (yesterday: boolean): Date => new Date(Date.now() - (yesterday ? MS_PER_DAY : 0));
+const momentFor = (yesterday: boolean): Date => (yesterday ? dayBefore(new Date()) : new Date());
 
 /** Log a use of a cut-back habit, for today or yesterday, and fix mistakes. */
 export default function LogUse() {

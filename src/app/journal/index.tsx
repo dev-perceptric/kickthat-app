@@ -5,17 +5,18 @@ import { Alert, Platform, Pressable, Share, StyleSheet, View } from 'react-nativ
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { Bars } from '@/components/charts/Bars';
+import { DeleteEntry } from '@/components/DeleteEntry';
 import { Icon } from '@/components/Icon';
 import { Input } from '@/components/Input';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
-import { fromKey, monthKey, shortDay, toKey, weekOf, type DayKey } from '@/lib/dates';
+import { fromKey, monthKey, shortDay, toKey, type DayKey } from '@/lib/dates';
+import { FREE_PER_WEEK, freeEntriesLeft } from '@/lib/journalLimit';
 import { useProgress } from '@/lib/useProgress';
 import { restartJournal, useJournal, type Entry } from '@/services/journal';
 import { useApp } from '@/store/app';
 import { colors, size, space } from '@/theme';
 
-const FREE_PER_WEEK = 3;
 const DREAM_NIGHTS = 14;
 const FEWEST_DREAMS = 3;
 const MOST_SLEEP = 5;
@@ -32,23 +33,25 @@ const byMonth = (items: Item[]): { month: string; items: Item[] }[] => {
   return [...months.values()].map((list) => ({ month: fromKey(list[0]?.day ?? '').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }), items: list }));
 };
 
-/** Every entry as plain text. Letters that are still closed stay out, so they aren't spoiled. */
-const asText = (items: Item[]): string => items.map((item) => `${item.day} · ${item.title}\n${item.text}`).join('\n\n');
+/** Everything as plain text, closed letters too, because a copy should hold all of their words. */
+const asText = (items: Item[], closed: Entry[]): string =>
+  [
+    ...items.map((item) => `${item.day} · ${item.title}\n${item.text}`),
+    ...closed.map((letter) => `${toKey(new Date(letter.at))} · Letter for day ${letter.opensAt}\n${letter.text}`),
+  ].join('\n\n');
 
 /** A private journal: entries, dreams, letters, and notes from check-ins in one list. */
 export default function JournalList() {
   const { status, entries } = useJournal();
   const plus = useApp((s) => s.plus);
   const checkIns = useApp((s) => s.checkIns);
-  const { today, focus, byId } = useProgress();
+  const { today, focus, byId, habits } = useProgress();
   const [search, setSearch] = useState('');
 
   if (status === 'loading') return <Screen>{null}</Screen>;
   if (status !== 'ready') return <Closed locked={status === 'locked'} />;
 
-  const week = new Set(weekOf(today));
-  const writtenThisWeek = entries.filter((entry) => entry.kind !== 'letter' && week.has(toKey(new Date(entry.at)))).length;
-  const left = Math.max(0, FREE_PER_WEEK - writtenThisWeek);
+  const left = freeEntriesLeft(entries, today);
   const write = (kind: Entry['kind']) => {
     if (!plus && kind !== 'letter' && left === 0) return router.push('/paywall');
     router.push({ pathname: '/journal/[id]', params: { id: 'new', kind } });
@@ -67,7 +70,7 @@ export default function JournalList() {
   return (
     <Screen>
       <T variant="title">Journal</T>
-      <T color={colors.muted}>{Platform.OS === 'web' ? 'This is a preview, so entries here are lost when you close it.' : 'Encrypted on this phone. Only you can read it.'}</T>
+      <T color={colors.muted}>{Platform.OS === 'web' ? 'This is a preview, so entries here are lost when you close it.' : 'What you write here is encrypted on this phone. Notes from your check-ins show up too, and they stay with your other logs.'}</T>
       <Button label="Write" icon="pencil" onPress={() => write('entry')} />
       {byId('weed') ? <Button label="Log a dream" icon="moon" kind="secondary" onPress={() => write('dream')} /> : null}
       <Button label="Write a letter to yourself" kind="ghost" onPress={() => write('letter')} />
@@ -76,7 +79,7 @@ export default function JournalList() {
       )}
 
       {closed.map((letter) => (
-        <LetterCard key={letter.id} letter={letter} days={focus?.current ?? 0} />
+        <LetterCard key={letter.id} letter={letter} days={(habits.find((habit) => habit.id === letter.habit) ?? focus)?.current ?? 0} />
       ))}
       <DreamCard dreams={entries.filter((entry) => entry.kind === 'dream')} today={today} />
 
@@ -96,7 +99,7 @@ export default function JournalList() {
           ))}
         </View>
       ))}
-      {items.length > 0 ? <Button label="Save a copy" icon="share" kind="ghost" onPress={() => Share.share({ message: asText(items) }).catch(() => undefined)} /> : null}
+      {items.length + closed.length > 0 ? <Button label="Save a copy" icon="share" kind="ghost" onPress={() => Share.share({ message: asText(items, closed) }).catch(() => undefined)} /> : null}
     </Screen>
   );
 }
@@ -131,7 +134,7 @@ function LetterCard({ letter, days }: { letter: Entry; days: number }) {
           {ready ? 'A letter from you' : `A letter for day ${letter.opensAt}`}
         </T>
       </View>
-      {ready ? <Button label="Open it" onPress={() => router.push({ pathname: '/journal/[id]', params: { id: letter.id } })} /> : null}
+      {ready ? <Button label="Open it" onPress={() => router.push({ pathname: '/journal/[id]', params: { id: letter.id } })} /> : <DeleteEntry id={letter.id} />}
     </Card>
   );
 }
