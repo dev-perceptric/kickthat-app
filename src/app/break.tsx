@@ -28,7 +28,7 @@ export default function BreakScreen() {
   const [writing, setWriting] = useState(false);
   const [rules, setRules] = useState('');
   if (!weed) return null;
-  const close = () => router.dismissAll();
+  const close = () => router.dismissTo('/');
 
   if (weed.tbreak && breakDay(weed.tbreak, today).done) {
     return (

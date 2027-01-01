@@ -128,7 +128,7 @@ function TriggerCard({ item, rank, canPlan }: { item: Count; rank: number; canPl
       {plan && !editing ? <T>{`Your plan: ${plan}`}</T> : null}
       {editing ? (
         <>
-          <Input value={text} onChangeText={setText} placeholder={`When I'm ${item.label.toLowerCase()}, I will…`} autoFocus room="tall" accessibilityLabel={`Your plan for ${item.label}`} />
+          <Input value={text} onChangeText={setText} placeholder="Next time, I will…" autoFocus room="tall" accessibilityLabel={`Your plan for ${item.label}`} />
           <Button label="Save plan" disabled={!text.trim()} onPress={save} />
         </>
       ) : null}
