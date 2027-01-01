@@ -4,7 +4,7 @@ Quit porn, weed, drinking, vaping or doomscrolling, or cut back on them. One day
 
 An iPhone app built with Expo (SDK 58), Expo Router and our own Swift module for Apple Screen Time. Same spirit as SayHallelujah: private, kind, and everything on the phone.
 
-The full feature plan is in [`docs/plan.md`](docs/plan.md). Research on QUITTR, Brainbuddy, Relay, I Am Sober, Opal and others is in [`docs/research`](docs/research).
+The full feature plan is in [`docs/plan.md`](docs/plan.md). The next batch is in [`docs/next-build.md`](docs/next-build.md). Research on QUITTR, Brainbuddy, Relay, I Am Sober, Opal and others is in [`docs/research`](docs/research).
 
 ## What works now (v1 core)
 
