@@ -8,12 +8,16 @@ import { Row, Toggle } from '@/components/Controls';
 import { Option } from '@/components/Option';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
+import { hourLabel } from '@/lib/insights';
 import { canTurnOff, startUnlock, type FilterLock } from '@/lib/filterLock';
 import { useNow } from '@/lib/useNow';
-import { useProgress } from '@/lib/useProgress';
+import { todayKey } from '@/lib/dates';
+import { balance } from '@/lib/earn';
+import { useBlocker } from '@/lib/useBlocker';
 import { askPermission, hasPermission } from '@/services/notifications';
 import { screenTime } from '@/services/screenTime';
-import { actions, useApp, type Blocker } from '@/store/app';
+import { Stepper } from '@/components/Stepper';
+import { actions, useApp } from '@/store/app';
 import { colors, space } from '@/theme';
 
 const SCHEDULES = [
@@ -22,23 +26,18 @@ const SCHEDULES = [
   { label: '9 AM to 5 PM', start: '09:00', end: '17:00' },
 ] as const;
 
+const LIMIT_STEP = 15;
+const LIMIT_MOST = 180;
+
+const hourName = (time: string): string => hourLabel(Number(time.split(':')[0]));
+
 export default function Block() {
   const blocker = useApp((s) => s.blocker);
-  const plus = useApp((s) => s.plus);
-  const { focus, wins } = useProgress();
+  const earn = useApp((s) => s.earn);
+  const focusUntil = useApp((s) => s.focusUntil);
+  const { update, plusOnly } = useBlocker();
   const stats = screenTime.stats();
   const authorized = blocker.authorized || screenTime.isAuthorized();
-
-  /** Saves the setting here and pushes the new rules to Screen Time. */
-  const update = (change: Partial<Blocker>) => {
-    actions.setBlocker(change);
-    const next = { ...blocker, ...change };
-    const subtitle = focus ? `${focus.current} ${focus.dayWord} · ${wins} urges beaten` : 'You can do hard things.';
-    screenTime.apply(next, { title: '', subtitle });
-  };
-
-  /** Plus-only settings open the paywall for free users. */
-  const plusOnly = (change: Partial<Blocker>) => (plus ? update(change) : router.push('/paywall'));
 
   if (!screenTime.available) {
     return (
@@ -68,6 +67,7 @@ export default function Block() {
   }
 
   const lock = blocker.filterLock;
+  const limit = blocker.dailyLimit;
 
   const setFilter = (adultFilter: boolean) => {
     if (adultFilter || canTurnOff(lock, new Date())) {
@@ -98,16 +98,25 @@ export default function Block() {
       <T variant="title">Block</T>
       <T color={colors.muted}>A pause before the scroll. Breathe first, then decide.</T>
 
+      <Card tint="green">
+        <Label color={colors.greenInk}>Focus</Label>
+        <T variant="heading" color={colors.greenInk}>
+          {focusUntil ? `On until ${new Date(focusUntil).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}` : 'Block your apps now'}
+        </T>
+        <T color={colors.greenInk}>{focusUntil ? 'Your apps open again on their own.' : 'Pick 15 minutes to 2 hours, with no way to end early.'}</T>
+        <Button label={focusUntil ? 'See the countdown' : 'Start a focus session'} onPress={() => router.push('/focus')} />
+      </Card>
+
       <Card>
         <Label>Apps and sites</Label>
         <T variant="heading">{blocker.picked > 0 ? `${blocker.picked} picked` : 'None picked yet'}</T>
-        <Button label={blocker.picked > 0 ? 'Change apps' : 'Pick apps to block'} kind="secondary" onPress={pick} />
+        <Button label={blocker.picked > 0 ? 'Change apps' : 'Pick apps to block'} kind="secondary" disabled={focusUntil !== null} onPress={pick} />
         <T variant="tiny" color={colors.muted}>
           iPhone can block a whole app, not only Reels. Apple keeps your picks private, even from us.
         </T>
       </Card>
 
-      {blocker.mode === 'pause' ? <NotificationCheck /> : null}
+      {blocker.mode !== 'hard' ? <NotificationCheck /> : null}
 
       <View style={styles.list}>
         <Label>When you open one</Label>
@@ -117,6 +126,8 @@ export default function Block() {
           picked={blocker.mode === 'pause'}
           onPress={() => update({ mode: 'pause' })}
         />
+        <Option label="Earn your scroll" detail="Do something good first, then spend the minutes you earned." picked={blocker.mode === 'earn'} onPress={() => plusOnly({ mode: 'earn' })} />
+        {blocker.mode === 'earn' ? <Button label={`${balance(earn, todayKey())} min left · earn more`} kind="ghost" onPress={() => router.push('/earn')} /> : null}
         <Option label="Hard block" detail="No way in. Only a button to close." picked={blocker.mode === 'hard'} onPress={() => plusOnly({ mode: 'hard' })} />
       </View>
 
@@ -134,12 +145,34 @@ export default function Block() {
                 onPress={() => update({ schedule: { on: true, start: option.start, end: option.end } })}
               />
             ))}
+            {SCHEDULES.some((option) => blocker.schedule.start === option.start && blocker.schedule.end === option.end) ? null : (
+              <Option label={`${hourName(blocker.schedule.start)} to ${hourName(blocker.schedule.end)}`} detail="Your hard hours, from Insights" picked onPress={() => undefined} />
+            )}
           </View>
         ) : (
           <T variant="small" color={colors.muted}>
             Off: picked apps are paused all day.
           </T>
         )}
+      </Card>
+
+      <Card>
+        <Row label="Daily limit">
+          <Toggle label="Daily limit" on={limit.on} onChange={(on) => plusOnly({ dailyLimit: { ...limit, on } })} />
+        </Row>
+        {limit.on ? (
+          <Stepper
+            label="All picked apps"
+            value={`${limit.minutes} min`}
+            onLess={limit.minutes > LIMIT_STEP ? () => update({ dailyLimit: { on: true, minutes: limit.minutes - LIMIT_STEP } }) : undefined}
+            onMore={limit.minutes < LIMIT_MOST ? () => update({ dailyLimit: { on: true, minutes: limit.minutes + LIMIT_STEP } }) : undefined}
+          />
+        ) : null}
+        <T variant="small" color={colors.muted}>
+          {stats.limitHit === 1
+            ? 'You reached your limit today. Changes here start tomorrow.'
+            : 'At the limit, your picked apps are blocked until midnight. Changing it starts the count again.'}
+        </T>
       </Card>
 
       <Card>

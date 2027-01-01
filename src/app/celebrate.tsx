@@ -18,7 +18,12 @@ export default function Celebrate() {
   const milestone = (MILESTONES as readonly number[]).includes(days);
 
   return (
-    <Screen scroll={false} background={colors.greenSoft} footer={<Button label="Continue" onPress={() => router.back()} />}>
+    <Screen scroll={false} background={colors.greenSoft} footer={
+        <>
+          <Button label="Continue" onPress={() => router.back()} />
+          {milestone ? <Button label="Share it" icon="share" kind="ghost" onPress={() => router.replace({ pathname: '/share', params: { big: String(days), line: days === 1 ? 'day' : 'days' } })} /> : null}
+        </>
+      }>
       <View style={styles.center}>
         <Animated.View entering={ZoomIn.springify().damping(motion.pop.damping)}>
           <Pet level={pet.level} />

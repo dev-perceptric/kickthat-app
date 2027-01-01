@@ -9,7 +9,7 @@ import { Icon } from '@/components/Icon';
 import { Option } from '@/components/Option';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
-import { HABITS } from '@/data/habits';
+import { unitOf } from '@/data/habits';
 import { roundAmount } from '@/lib/cutback';
 import { addDays, shortDay, toKey } from '@/lib/dates';
 import { useProgress, type HabitView } from '@/lib/useProgress';
@@ -33,11 +33,11 @@ export default function LogUse() {
 function Log({ habit, today }: { habit: HabitView; today: string }) {
   const uses = useApp((s) => s.uses);
   const [yesterday, setYesterday] = useState(false);
-  const unit = HABITS[habit.id].unit;
+  const unit = unitOf(habit);
   if (!unit) return null;
 
   const oldest = addDays(today, -RECENT_DAYS);
-  const recent = uses.filter((use) => use.habit === habit.id && toKey(new Date(use.at)) > oldest);
+  const recent = uses.filter((use) => use.habit === habit.id && use.unit === habit.unit && toKey(new Date(use.at)) > oldest);
   const add = (amount: number) => actions.logUse(habit.id, amount, momentFor(yesterday));
 
   return (

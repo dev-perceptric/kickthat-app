@@ -1,7 +1,9 @@
 /* Pure counting rules. No imports with the @ alias, so node tests can load this file. */
 import type { HabitDef, QuizQuestion, SafetyFlag } from '../data/habits';
 import { MILESTONES, PET_LEVELS } from '../data/levels';
+import { cutbackSaved, type Normal } from './activity';
 import { cutbackStats, dayTotals, type CutPlan, type Use } from './cutback';
+import { toKey, type DayKey } from './dates';
 
 const MS_PER_DAY = 86_400_000;
 const DAYS_PER_WEEK = 7;
@@ -13,7 +15,11 @@ export { MILESTONES };
 /** Whole days from start to end. Never negative. */
 export const daysBetween = (start: Date, end: Date): number => Math.max(0, Math.floor((end.getTime() - start.getTime()) / MS_PER_DAY));
 
-type RunInput = { startedAt: string; pastRuns: number[]; dollarsPerWeek: number; minutesPerDay: number };
+/** What was saved before the last change of goal, so a new goal doesn't count those days again. */
+export type Banked = { days: number; dollars: number; hours: number };
+const NOTHING_BANKED: Banked = { days: 0, dollars: 0, hours: 0 };
+
+type RunInput = { startedAt: string; pastRuns: number[]; dollarsPerWeek: number; minutesPerDay: number; banked?: Banked };
 
 export type HabitStats = {
   /** Days in the current run. */
@@ -29,20 +35,37 @@ export const habitStats = (habit: RunInput, now: Date = new Date()): HabitStats 
   const current = daysBetween(new Date(habit.startedAt), now);
   const past = habit.pastRuns.reduce((sum, run) => sum + run, 0);
   const total = past + current;
+  const banked = habit.banked ?? NOTHING_BANKED;
+  const days = Math.max(0, total - banked.days);
   return {
     current,
     best: Math.max(current, ...habit.pastRuns),
     total,
-    dollarsSaved: Math.round((total * habit.dollarsPerWeek) / DAYS_PER_WEEK),
-    hoursBack: Math.round((total * habit.minutesPerDay) / MINUTES_PER_HOUR),
+    dollarsSaved: banked.dollars + Math.round((days * habit.dollarsPerWeek) / DAYS_PER_WEEK),
+    hoursBack: banked.hours + Math.round((days * habit.minutesPerDay) / MINUTES_PER_HOUR),
   };
 };
 
-type GoalInput = RunInput & { id: string; goal: 'quit' | 'cutback'; plans: CutPlan[] };
+type GoalInput = RunInput & { id: string; goal: 'quit' | 'cutback'; plans: CutPlan[]; unit?: string; normal?: Normal };
 
-/** Stats for either goal. Cutting back shows no money or hours saved, because we can't know them. */
-export const statsFor = (habit: GoalInput, uses: Use[], now: Date = new Date()): HabitStats =>
-  habit.goal === 'cutback' ? { ...cutbackStats(habit, dayTotals(uses, habit.id), now), dollarsSaved: 0, hoursBack: 0 } : habitStats(habit, now);
+/**
+ * Stats for either goal. Cutting back only shows money when they told us their normal amount,
+ * and only for days they used the app (`active`). Hours back stay out, because we can't know them.
+ */
+export const statsFor = (habit: GoalInput, uses: Use[], now: Date = new Date(), active: ReadonlySet<DayKey> = new Set()): HabitStats => {
+  if (habit.goal === 'quit') return habitStats(habit, now);
+  const totals = dayTotals(uses, habit.id, habit.unit);
+  const banked = habit.banked ?? NOTHING_BANKED;
+  const saved = cutbackSaved(habit.normal, habit.dollarsPerWeek, totals, active, toKey(now));
+  return { ...cutbackStats(habit, totals, now), dollarsSaved: banked.dollars + saved, hoursBack: banked.hours };
+};
+
+/** Splits cut-back days into past runs that keep both the best streak and the total. */
+export const bankRuns = (best: number, total: number): number[] => {
+  if (best <= 0) return [];
+  const runs = Array.from({ length: Math.floor(total / best) }, () => best);
+  return total % best > 0 ? [...runs, total % best] : runs;
+};
 
 /** The next milestone above `days`, and how far along the way there you are (0 to 1). */
 export const nextMilestone = (days: number): { target: number; left: number; share: number } => {

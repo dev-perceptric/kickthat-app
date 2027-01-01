@@ -32,6 +32,9 @@ export type Unit = {
   quick: { label: string; amount: number }[];
 };
 
+/** Ways to count nicotine. Without one, we count times. */
+export type NicotineUnit = 'cigarette' | 'puff' | 'pouch';
+
 export type HabitDef = {
   id: HabitId;
   label: string;
@@ -393,6 +396,15 @@ export const MOOD_QUESTION: QuizQuestion = {
     { label: 'Nearly every day', points: 0, flag: 'lowMood' },
   ],
 };
+
+export const NICOTINE_UNITS: Record<NicotineUnit, Unit> = {
+  cigarette: { one: 'cigarette', many: 'cigarettes', step: 1, start: 10, most: 60, quick: [{ label: '1 cigarette', amount: 1 }, { label: '5 cigarettes', amount: 5 }] },
+  puff: { one: 'puff', many: 'puffs', step: 10, start: 100, most: 600, quick: [{ label: '5 puffs', amount: 5 }, { label: '10 puffs', amount: 10 }, { label: '50 puffs', amount: 50 }] },
+  pouch: { one: 'pouch', many: 'pouches', step: 1, start: 6, most: 30, quick: [{ label: '1 pouch', amount: 1 }] },
+};
+
+/** The unit a habit is counted in. */
+export const unitOf = (habit: { id: HabitId; unit?: NicotineUnit }): Unit | undefined => (habit.unit ? NICOTINE_UNITS[habit.unit] : HABITS[habit.id].unit);
 
 export const TRIGGERS = ['Bored', 'Stressed', 'Lonely', 'Late night', 'In bed', 'Tired', 'After work', 'With friends', 'Sad', 'Angry'] as const;
 

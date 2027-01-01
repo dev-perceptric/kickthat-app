@@ -26,19 +26,40 @@ class ShieldConfigurationExtension: ShieldConfigurationDataSource {
 
   private func make(name: String?) -> ShieldConfiguration {
     let defaults = KickThatShared.defaults
-    let hard = KickThatShared.isHard
+    let now = Date()
+    let locked = KickThatShared.isLocked(now)
+    let limit = KickThatShared.limitHit(now)
     let fallback = name.map { "\($0) again? Take 3 breaths first." } ?? "Take 3 breaths first."
     let title = defaults.string(forKey: KickThatShared.Key.title).flatMap { $0.isEmpty ? nil : $0 } ?? fallback
+    if KickThatShared.focusOpen(now) {
+      return look(title: "Focus time", subtitle: "Your apps open again at \(endTime).", primary: "I'm done", secondary: nil)
+    }
+    if limit {
+      let text = locked ? "That's all for today. Your apps open again at midnight." : "You reached your limit for today."
+      return look(title: "Daily limit reached", subtitle: text, primary: locked ? "I'm done" : "5 more minutes", secondary: locked ? nil : "I'm done")
+    }
+    let open = KickThatShared.isEarn ? "Use my minutes" : "Breathe to open"
     let subtitle = defaults.string(forKey: KickThatShared.Key.subtitle) ?? "You can do hard things."
-    return ShieldConfiguration(
+    return look(title: title, subtitle: subtitle, primary: locked ? "I'm done" : open, secondary: locked ? nil : "I'm done")
+  }
+
+  private var endTime: String {
+    let formatter = DateFormatter()
+    formatter.timeStyle = .short
+    formatter.dateStyle = .none
+    return formatter.string(from: Date(timeIntervalSince1970: KickThatShared.defaults.double(forKey: KickThatShared.Key.focusUntil)))
+  }
+
+  private func look(title: String, subtitle: String, primary: String, secondary: String?) -> ShieldConfiguration {
+    ShieldConfiguration(
       backgroundBlurStyle: .systemThickMaterialLight,
       backgroundColor: .white,
       icon: UIImage(systemName: "leaf.fill")?.withTintColor(green, renderingMode: .alwaysOriginal),
       title: ShieldConfiguration.Label(text: title, color: ink),
       subtitle: ShieldConfiguration.Label(text: subtitle, color: muted),
-      primaryButtonLabel: ShieldConfiguration.Label(text: hard ? "I'm done" : "Breathe to open", color: .white),
+      primaryButtonLabel: ShieldConfiguration.Label(text: primary, color: .white),
       primaryButtonBackgroundColor: green,
-      secondaryButtonLabel: hard ? nil : ShieldConfiguration.Label(text: "I'm done", color: green)
+      secondaryButtonLabel: secondary.map { ShieldConfiguration.Label(text: $0, color: green) }
     )
   }
 }

@@ -11,12 +11,12 @@ import { Option } from '@/components/Option';
 import { Pet } from '@/components/Pet';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
-import { HABITS, type HabitId } from '@/data/habits';
-import { ACTIONS, EMERGENCY_SIGNS, THOUGHTS } from '@/data/support';
+import { HABITS, TRIGGERS, type HabitId } from '@/data/habits';
+import { ACTIONS, EMERGENCY_SIGNS, HELPERS, THOUGHTS } from '@/data/support';
 import { useNeedsDoctor } from '@/lib/onboarding';
 import { useProgress } from '@/lib/useProgress';
 import { actions, useApp } from '@/store/app';
-import { colors, size, space } from '@/theme';
+import { colors, radius, size, space } from '@/theme';
 
 type Phase = 'pick' | 'breathe' | 'think' | 'do' | 'won';
 
@@ -38,6 +38,8 @@ export default function Urge() {
   const [left, setLeft] = useState(habit ? HABITS[habit].urgeSeconds : 0);
   const [startedAt] = useState(() => Date.now());
   const [thought, setThought] = useState<number | null>(null);
+  const [trigger, setTrigger] = useState<string>();
+  const [helped, setHelped] = useState<string>();
 
   useEffect(() => {
     if (phase !== 'breathe' || left <= 0) return;
@@ -66,6 +68,11 @@ export default function Urge() {
     if (habit) actions.logUrge({ habit, outcome: 'won', seconds: seconds() });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     setPhase('won');
+  };
+
+  const finish = () => {
+    if (trigger || helped) actions.noteLastUrge({ trigger, helped });
+    router.back();
   };
 
   const slipped = () => {
@@ -194,9 +201,9 @@ export default function Urge() {
   }
 
   return (
-    <Screen scroll={false} footer={<Button label="Continue" onPress={() => router.back()} />}>
+    <Screen footer={<Button label="Done" onPress={finish} />}>
       <View style={styles.center}>
-        <Pet level={progress.pet.level} />
+        <Pet level={progress.pet.level} size={size.petSmall} />
         <T variant="title" center>
           You beat it.
         </T>
@@ -204,13 +211,39 @@ export default function Urge() {
           {`That's ${progress.wins} ${progress.wins === 1 ? 'urge' : 'urges'} beaten. Your buddy grew a little.`}
         </T>
       </View>
+      <Label>What set it off? (optional)</Label>
+      <Chips items={TRIGGERS} picked={trigger} onPick={setTrigger} />
+      <Label>What helped? (optional)</Label>
+      <Chips items={HELPERS} picked={helped} onPick={setHelped} />
     </Screen>
   );
 }
 
+function Chips({ items, picked, onPick }: { items: readonly string[]; picked: string | undefined; onPick: (item: string | undefined) => void }) {
+  return (
+    <View style={styles.chips}>
+      {items.map((item) => (
+        <Pressable
+          key={item}
+          accessibilityRole="radio"
+          accessibilityState={{ checked: picked === item }}
+          onPress={() => onPick(picked === item ? undefined : item)}
+          style={[styles.chip, picked === item && styles.chipOn]}>
+          <T variant="small" color={picked === item ? colors.greenInk : colors.ink}>
+            {item}
+          </T>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  chip: { paddingHorizontal: space.md, height: size.chip, borderRadius: radius.pill, borderWidth: size.border, borderColor: colors.line, justifyContent: 'center' },
+  chipOn: { borderColor: colors.greenLight, backgroundColor: colors.greenSoft },
   close: { alignSelf: 'flex-end', paddingHorizontal: space.xl, paddingTop: space.md },
   list: { gap: space.md },
   action: { paddingVertical: space.xs },
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.lg },
+  center: { alignItems: 'center', justifyContent: 'center', gap: space.lg },
 });

@@ -20,7 +20,7 @@ class ShieldActionExtension: ShieldActionDelegate {
   private func respond(to action: ShieldAction) -> ShieldActionResponse {
     switch action {
     case .primaryButtonPressed:
-      if KickThatShared.isHard {
+      if KickThatShared.isLocked() {
         KickThatShared.countBackedOut()
         return .close
       }

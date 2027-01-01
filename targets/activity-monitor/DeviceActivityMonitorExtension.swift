@@ -5,6 +5,9 @@ import Foundation
 class DeviceActivityMonitorExtension: DeviceActivityMonitor {
   override func intervalDidStart(for activity: DeviceActivityName) {
     super.intervalDidStart(for: activity)
+    if activity == KickThatShared.limitActivity {
+      KickThatShared.defaults.set(Date().timeIntervalSince1970, forKey: KickThatShared.Key.limitArmedAt)
+    }
     KickThatShared.reconcile()
   }
 
@@ -13,6 +16,12 @@ class DeviceActivityMonitorExtension: DeviceActivityMonitor {
     if activity == KickThatShared.passActivity {
       KickThatShared.defaults.set(0, forKey: KickThatShared.Key.passUntil)
     }
+    if activity == KickThatShared.focusActivity { KickThatShared.focusEnded() }
     KickThatShared.reconcile()
+  }
+
+  override func eventDidReachThreshold(_ event: DeviceActivityEvent.Name, activity: DeviceActivityName) {
+    super.eventDidReachThreshold(event, activity: activity)
+    if event == KickThatShared.limitEvent { KickThatShared.limitReached() }
   }
 }

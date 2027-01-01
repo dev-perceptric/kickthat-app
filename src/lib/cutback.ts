@@ -7,15 +7,16 @@ const TENTHS = 10;
 
 /** A daily limit and days off, in force from one day until the next plan starts. */
 export type CutPlan = { from: DayKey; dailyMax: number; freeDays: number };
-export type Use = { habit: string; at: string; amount: number };
+/** `unit` is set when a habit can be counted in more than one way. Totals never mix units. */
+export type Use = { habit: string; at: string; amount: number; unit?: string };
 export type DayTotals = ReadonlyMap<DayKey, number>;
 
 export const roundAmount = (amount: number): number => Math.round(amount * TENTHS) / TENTHS;
 
-export const dayTotals = (uses: Use[], habit: string): DayTotals => {
+export const dayTotals = (uses: Use[], habit: string, unit?: string): DayTotals => {
   const totals = new Map<DayKey, number>();
   for (const use of uses) {
-    if (use.habit !== habit) continue;
+    if (use.habit !== habit || use.unit !== unit) continue;
     const day = toKey(new Date(use.at));
     totals.set(day, roundAmount((totals.get(day) ?? 0) + use.amount));
   }

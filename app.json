@@ -17,7 +17,9 @@
       },
       "entitlements": {
         "com.apple.developer.family-controls": true,
-        "com.apple.security.application-groups": ["group.app.kickthat"]
+        "com.apple.security.application-groups": [
+          "group.app.kickthat"
+        ]
       }
     },
     "android": {
@@ -42,17 +44,26 @@
           "imageWidth": 120
         }
       ],
-      "expo-sqlite",
+      ["expo-sqlite", { "useSQLCipher": true }],
       "expo-notifications",
       [
         "expo-local-authentication",
-        { "faceIDPermission": "Lock KickThat so only you can open it." }
+        {
+          "faceIDPermission": "Lock KickThat so only you can open it."
+        }
       ],
       [
         "expo-build-properties",
-        { "ios": { "deploymentTarget": "17.0" } }
+        {
+          "ios": {
+            "deploymentTarget": "17.0"
+          }
+        }
       ],
-      "@bacons/apple-targets"
+      "@bacons/apple-targets",
+      "expo-sharing",
+      ["expo-secure-store", { "faceIDPermission": "Lock KickThat so only you can open it." }],
+      ["expo-sensors", { "motionPermission": "Count your steps, so a walk can earn you app minutes." }]
     ],
     "experiments": {
       "typedRoutes": true,

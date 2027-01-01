@@ -2,7 +2,7 @@ import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card, Label } from '@/components/Card';
-import { ProgressBar } from '@/components/Controls';
+import { ProgressBar, Row } from '@/components/Controls';
 import { Icon, type IconName } from '@/components/Icon';
 import { Pet } from '@/components/Pet';
 import { Screen } from '@/components/Screen';
@@ -34,6 +34,8 @@ export default function Progress() {
   const plus = useApp((s) => s.plus);
   const lessonsDone = useApp((s) => s.lessonsDone);
   const answers = useApp((s) => s.answers);
+  const challenge = useApp((s) => s.challenge);
+  const savings = useApp((s) => s.savings);
   const progress = useProgress();
   const { focus, pet } = progress;
   if (!focus) return <Screen>{null}</Screen>;
@@ -43,7 +45,7 @@ export default function Progress() {
     { value: String(progress.wins), label: 'urges beaten', color: colors.blueInk },
     { value: String(focus.best), label: 'best streak', color: colors.streakInk },
     { value: String(focus.total), label: 'total days', color: colors.greenInk },
-    ...(focus.dollarsSaved > 0 ? [{ value: `$${focus.dollarsSaved}`, label: 'saved', color: colors.greenInk }] : []),
+    ...(focus.dollarsSaved > 0 ? [{ value: `$${focus.dollarsSaved}`, label: 'saved, about', color: colors.greenInk }] : []),
     ...(focus.hoursBack > 0 ? [{ value: String(focus.hoursBack), label: 'hours back', color: colors.blueInk }] : []),
   ];
   // The timeline describes stopping, so it stays hidden while cutting back.
@@ -76,6 +78,13 @@ export default function Progress() {
           </Card>
         ))}
       </View>
+
+      <Card>
+        <Row label="Insights" value="Your patterns" onPress={() => router.push('/insights')} />
+        <Row label="Challenges" value={challenge ? '1 running' : 'Pick one'} onPress={() => router.push('/challenges')} />
+        <Row label="Savings goal" value={savings?.name || 'Set one'} onPress={() => router.push('/savings')} />
+        <Row label="Journal" value="Private" onPress={() => router.push('/journal')} />
+      </Card>
 
       <Label>Milestones</Label>
       <View style={styles.milestones}>

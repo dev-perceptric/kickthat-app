@@ -11,6 +11,7 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { Button } from '@/components/Button';
 import { Pet } from '@/components/Pet';
 import { T } from '@/components/T';
+import { useCatchUp } from '@/lib/useCatchUp';
 import { useWidgetSync } from '@/lib/useWidgetSync';
 import { startPurchases } from '@/services/purchases';
 import { screenTime } from '@/services/screenTime';
@@ -72,6 +73,7 @@ export default function RootLayout() {
   const onboarded = useApp((s) => s.onboarded);
   const { covered, locked, unlock } = useLock();
   useWidgetSync();
+  useCatchUp();
 
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hideAsync();
@@ -125,6 +127,9 @@ export default function RootLayout() {
           <Stack.Screen name="goal/[id]" options={{ headerShown: true, title: '' }} />
           <Stack.Screen name="add/[id]" />
           <Stack.Screen name="log" options={{ presentation: 'modal' }} />
+          {['insights', 'challenges', 'savings', 'share', 'break', 'focus', 'earn', 'stepdown/[id]', 'journal/index', 'journal/[id]'].map((name) => (
+            <Stack.Screen key={name} name={name} options={{ headerShown: true, title: '' }} />
+          ))}
           <Stack.Screen name="crisis" options={{ presentation: 'modal' }} />
         </Stack.Protected>
       </Stack>

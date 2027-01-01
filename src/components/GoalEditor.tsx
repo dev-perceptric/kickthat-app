@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 
-import { HABITS, type HabitId, type Unit } from '@/data/habits';
+import { unitOf, type HabitId, type NicotineUnit, type Unit } from '@/data/habits';
 import { planOn, type CutPlan } from '@/lib/cutback';
 import { todayKey } from '@/lib/dates';
 import type { Goal, Tracked } from '@/store/app';
@@ -15,8 +15,8 @@ const MOST_FREE_DAYS = 6;
 export type GoalChoice = { goal: Goal; limits: Omit<CutPlan, 'from'> };
 
 /** Where the editor starts: the saved goal, or the habit's usual one. */
-export const startingGoal = (habit: Pick<Tracked, 'id' | 'goal' | 'plans'>, isNew: boolean, gated: boolean): GoalChoice => {
-  const unit = HABITS[habit.id].unit;
+export const startingGoal = (habit: Pick<Tracked, 'id' | 'goal' | 'plans' | 'unit'>, isNew: boolean, gated: boolean): GoalChoice => {
+  const unit = unitOf(habit);
   const plan = habit.plans[habit.plans.length - 1] ?? planOn(habit.plans, todayKey());
   const usual = gated || (isNew && habit.id === 'scrolling') ? 'cutback' : habit.goal;
   return { goal: usual, limits: { dailyMax: plan?.dailyMax ?? unit?.start ?? 1, freeDays: plan?.freeDays ?? 0 } };
@@ -24,11 +24,11 @@ export const startingGoal = (habit: Pick<Tracked, 'id' | 'goal' | 'plans'>, isNe
 
 export const countWord = (unit: Unit, amount: number): string => `${amount} ${amount === 1 ? unit.one : unit.many}`;
 
-type Props = { id: HabitId; value: GoalChoice; onChange: (value: GoalChoice) => void; gated: boolean };
+type Props = { id: HabitId; counted?: NicotineUnit; value: GoalChoice; onChange: (value: GoalChoice) => void; gated: boolean };
 
 /** Quit or cut back, with a daily limit and days off. While a doctor is needed first, it only offers tracking. */
-export function GoalEditor({ id, value, onChange, gated }: Props) {
-  const unit = HABITS[id].unit;
+export function GoalEditor({ id, counted, value, onChange, gated }: Props) {
+  const unit = unitOf({ id, unit: counted });
   if (!unit) return null;
 
   if (gated) {

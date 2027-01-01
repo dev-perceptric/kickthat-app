@@ -36,6 +36,9 @@ const ICONS = {
   calendar: { ios: 'calendar', other: 'calendar_month' },
   moon: { ios: 'moon.fill', other: 'bedtime' },
   globe: { ios: 'globe', other: 'language' },
+  pencil: { ios: 'square.and.pencil', other: 'edit' },
+  share: { ios: 'square.and.arrow.up', other: 'share' },
+  walk: { ios: 'figure.walk', other: 'directions_walk' },
   restore: { ios: 'arrow.clockwise', other: 'refresh' },
 } as const satisfies Record<string, { ios: SFSymbol; other: AndroidSymbol }>;
 

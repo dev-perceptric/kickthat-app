@@ -10,6 +10,8 @@ struct RulesRecord: Record {
   /// Minutes after midnight.
   @Field var scheduleStart: Int = 22 * 60
   @Field var scheduleEnd: Int = 7 * 60
+  /// Minutes a day for the picked apps, or 0 for no limit.
+  @Field var limitMinutes: Int = 0
   @Field var title: String = ""
   @Field var subtitle: String = ""
 }
@@ -40,6 +42,11 @@ public class KickThatScreenTimeModule: Module {
 
     /// Shows Apple's app picker. Resolves with how many apps, categories and sites are picked, or -1 if cancelled.
     AsyncFunction("pickApps") { (promise: Promise) in
+      // Picking no apps would be a way out of a focus session.
+      if KickThatShared.focusOpen() {
+        promise.resolve(-1)
+        return
+      }
       guard let top = self.appContext?.utilities?.currentViewController() else {
         promise.reject("NO_VIEW", "No screen to show the picker on")
         return
@@ -51,7 +58,9 @@ public class KickThatScreenTimeModule: Module {
           promise.resolve(-1)
           return
         }
+        let changed = KickThatShared.loadSelection() != picked
         KickThatShared.saveSelection(picked)
+        if changed { KickThatShared.syncLimit(force: true) }
         KickThatShared.reconcile()
         promise.resolve(KickThatShared.count(picked))
       }
@@ -73,7 +82,9 @@ public class KickThatScreenTimeModule: Module {
       defaults.set(rules.scheduleEnd, forKey: KickThatShared.Key.scheduleEnd)
       defaults.set(rules.title, forKey: KickThatShared.Key.title)
       defaults.set(rules.subtitle, forKey: KickThatShared.Key.subtitle)
+      defaults.set(rules.limitMinutes, forKey: KickThatShared.Key.limitMinutes)
       KickThatShared.syncSchedule()
+      KickThatShared.syncLimit()
       KickThatShared.reconcile()
     }
 
@@ -83,6 +94,11 @@ public class KickThatScreenTimeModule: Module {
 
     Function("grantPass") { (minutes: Int) in
       KickThatShared.grantPass(minutes: minutes)
+    }
+
+    /// Returns the end time in seconds since 1970, or 0 when it could not start.
+    Function("startFocus") { (minutes: Int, keepApps: Bool) -> Double in
+      KickThatShared.startFocus(minutes: minutes, keepApps: keepApps)
     }
 
     Function("endPass") {
@@ -101,6 +117,8 @@ public class KickThatScreenTimeModule: Module {
       [
         "passesToday": KickThatShared.passesToday(),
         "backedOut": KickThatShared.backedOutToday(),
+        "limitHit": KickThatShared.limitHit() ? 1 : 0,
+        "extraUsed": KickThatShared.extraUsed() ? 1 : 0,
       ]
     }
 

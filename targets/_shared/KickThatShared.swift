@@ -12,6 +12,15 @@ enum KickThatShared {
   static let store = ManagedSettingsStore(named: ManagedSettingsStore.Name("kickthat"))
   static let scheduleActivity = DeviceActivityName("kickthat.schedule")
   static let passActivity = DeviceActivityName("kickthat.pass")
+  static let focusActivity = DeviceActivityName("kickthat.focus")
+  static let limitActivity = DeviceActivityName("kickthat.limit")
+  static let limitEvent = DeviceActivityEvent.Name("kickthat.limit")
+
+  /// iOS 26 can report a limit as reached almost at once. The shortest limit is 15 minutes, so that can't be real.
+  static let falseAlarmSeconds: TimeInterval = 50
+  /// Stops a broken event from starting the count again and again.
+  static let mostFalseAlarms = 3
+  static let extraMinutes = 5
 
   /// Apple will not run a schedule shorter than 15 minutes.
   static let shortestScheduleSeconds: TimeInterval = 15 * 60
@@ -30,6 +39,15 @@ enum KickThatShared {
     static let passesDay = "passesDay"
     static let passesToday = "passesToday"
     static let title = "shieldTitle"
+    static let focusUntil = "focusUntil"
+    static let focusKeepsApps = "focusKeepsApps"
+    static let limitMinutes = "limitMinutes"
+    static let armedMinutes = "armedMinutes"
+    static let limitArmedAt = "limitArmedAt"
+    static let limitHitDay = "limitHitDay"
+    static let falseAlarms = "falseAlarms"
+    static let falseAlarmDay = "falseAlarmDay"
+    static let extraDay = "extraDay"
     static let subtitle = "shieldSubtitle"
   }
 
@@ -47,6 +65,32 @@ enum KickThatShared {
   }
 
   static var isHard: Bool { defaults.string(forKey: Key.mode) == "hard" }
+  static var isEarn: Bool { defaults.string(forKey: Key.mode) == "earn" }
+
+  /// True during a focus session. Nothing in the app ends one early.
+  static func focusOpen(_ now: Date = Date()) -> Bool {
+    defaults.double(forKey: Key.focusUntil) > now.timeIntervalSince1970
+  }
+
+  /// True from the moment the daily limit is reached until midnight.
+  static func limitHit(_ now: Date = Date()) -> Bool {
+    defaults.string(forKey: Key.limitHitDay) == dayKey(now)
+  }
+
+  static func extraUsed(_ now: Date = Date()) -> Bool {
+    defaults.string(forKey: Key.extraDay) == dayKey(now)
+  }
+
+  /// True when the block screen should only offer a way out.
+  static func isLocked(_ now: Date = Date()) -> Bool {
+    focusOpen(now) || isHard || (limitHit(now) && extraUsed(now))
+  }
+
+  /// A focus session beats everything. The daily limit beats block hours, and an open pass beats both of those.
+  static func shouldShield(_ now: Date) -> Bool {
+    if focusOpen(now) { return true }
+    return (limitHit(now) || inBlockHours(now)) && !passOpen(now)
+  }
 
   /// Minutes after midnight.
   static func minuteOfDay(_ date: Date) -> Int {
@@ -68,7 +112,7 @@ enum KickThatShared {
   }
 
   static func reconcile(now: Date = Date()) {
-    if let selection = loadSelection(), inBlockHours(now), !passOpen(now) {
+    if let selection = loadSelection(), shouldShield(now) {
       store.shield.applications = selection.applicationTokens.isEmpty ? nil : selection.applicationTokens
       store.shield.applicationCategories = selection.categoryTokens.isEmpty ? nil : .specific(selection.categoryTokens)
       store.shield.webDomains = selection.webDomainTokens.isEmpty ? nil : selection.webDomainTokens
@@ -77,6 +121,8 @@ enum KickThatShared {
       store.shield.applicationCategories = nil
       store.shield.webDomains = nil
     }
+    // This setting looks like it covers every app on the phone, and the app says so. (check on device)
+    store.application.denyAppRemoval = focusOpen(now) && defaults.bool(forKey: Key.focusKeepsApps) ? true : nil
     // Apple's built-in adult filter. `.specific` has Safari bugs on iOS 26, so only `.auto` is used.
     store.webContent.blockedByFilter = defaults.bool(forKey: Key.adultFilter) ? .auto() : nil
   }
@@ -98,12 +144,24 @@ enum KickThatShared {
 
   /// Opens the picked apps for a few minutes, then the monitor puts the shield back.
   /// The window starts in the past so it ends on time while still meeting Apple's 15-minute minimum. (check on device)
-  static func grantPass(minutes: Int, now: Date = Date()) {
+  /// Once the daily limit is reached, the only pass left is one short extra a day.
+  static func grantPass(minutes asked: Int, now: Date = Date()) {
+    if focusOpen(now) { return }
+    var minutes = asked
+    if limitHit(now) {
+      if isHard || extraUsed(now) { return }
+      defaults.set(dayKey(now), forKey: Key.extraDay)
+      minutes = extraMinutes
+    }
     let until = now.addingTimeInterval(TimeInterval(minutes * 60))
     defaults.set(until.timeIntervalSince1970, forKey: Key.passUntil)
     countPass(now)
     reconcile(now: now)
+    wake(passActivity, at: until)
+  }
 
+  /// Asks the monitor to wake at a time, so the right state is applied even when the app is closed.
+  private static func wake(_ activity: DeviceActivityName, at until: Date) {
     let start = until.addingTimeInterval(-shortestScheduleSeconds - 60)
     let fields: Set<Calendar.Component> = [.year, .month, .day, .hour, .minute, .second]
     let schedule = DeviceActivitySchedule(
@@ -112,8 +170,64 @@ enum KickThatShared {
       repeats: false
     )
     let center = DeviceActivityCenter()
-    center.stopMonitoring([passActivity])
-    try? center.startMonitoring(passActivity, during: schedule)
+    center.stopMonitoring([activity])
+    try? center.startMonitoring(activity, during: schedule)
+  }
+
+  /// Blocks the picked apps until a set time. Returns when it ends, or 0 when no apps are picked.
+  static func startFocus(minutes: Int, keepApps: Bool, now: Date = Date()) -> Double {
+    guard let selection = loadSelection(), count(selection) > 0 else { return 0 }
+    if focusOpen(now) { return defaults.double(forKey: Key.focusUntil) }
+    let until = now.addingTimeInterval(TimeInterval(minutes * 60))
+    defaults.set(until.timeIntervalSince1970, forKey: Key.focusUntil)
+    defaults.set(keepApps, forKey: Key.focusKeepsApps)
+    defaults.set(0, forKey: Key.passUntil)
+    reconcile(now: now)
+    wake(focusActivity, at: until)
+    return until.timeIntervalSince1970
+  }
+
+  /// The monitor can wake a moment early. Close to the end counts as the end, so apps don't stay blocked.
+  static func focusEnded(now: Date = Date()) {
+    let until = defaults.double(forKey: Key.focusUntil)
+    if until - now.timeIntervalSince1970 < 60 { defaults.set(0, forKey: Key.focusUntil) }
+  }
+
+  /// Counts use of the picked apps from midnight. Starting again resets the count, so it only happens when something changed.
+  static func syncLimit(force: Bool = false, now: Date = Date()) {
+    let minutes = defaults.integer(forKey: Key.limitMinutes)
+    guard force || minutes != defaults.integer(forKey: Key.armedMinutes) else { return }
+    let center = DeviceActivityCenter()
+    center.stopMonitoring([limitActivity])
+    defaults.set(minutes, forKey: Key.armedMinutes)
+    guard minutes > 0, let selection = loadSelection(), count(selection) > 0 else { return }
+    let event = DeviceActivityEvent(
+      applications: selection.applicationTokens,
+      categories: selection.categoryTokens,
+      webDomains: selection.webDomainTokens,
+      threshold: DateComponents(hour: minutes / 60, minute: minutes % 60)
+    )
+    let day = DeviceActivitySchedule(
+      intervalStart: DateComponents(hour: 0, minute: 0),
+      intervalEnd: DateComponents(hour: 23, minute: 59),
+      repeats: true
+    )
+    defaults.set(now.timeIntervalSince1970, forKey: Key.limitArmedAt)
+    try? center.startMonitoring(limitActivity, during: day, events: [limitEvent: event])
+  }
+
+  static func limitReached(now: Date = Date()) {
+    if now.timeIntervalSince1970 - defaults.double(forKey: Key.limitArmedAt) < falseAlarmSeconds {
+      let today = defaults.string(forKey: Key.falseAlarmDay) == dayKey(now) ? defaults.integer(forKey: Key.falseAlarms) : 0
+      guard today < mostFalseAlarms else { return }
+      defaults.set(dayKey(now), forKey: Key.falseAlarmDay)
+      defaults.set(today + 1, forKey: Key.falseAlarms)
+      syncLimit(force: true, now: now)
+      return
+    }
+    defaults.set(dayKey(now), forKey: Key.limitHitDay)
+    defaults.set(0, forKey: Key.passUntil)
+    reconcile(now: now)
   }
 
   static func endPass() {
@@ -152,7 +266,7 @@ enum KickThatShared {
     let center = DeviceActivityCenter()
     center.stopMonitoring()
     store.clearAllSettings()
-    for key in [Key.selection, Key.mode, Key.adultFilter, Key.scheduleOn, Key.scheduleStart, Key.scheduleEnd, Key.passUntil, Key.passRequestedAt, Key.backedOut, Key.backedOutDay, Key.passesDay, Key.passesToday, Key.title, Key.subtitle] {
+    for key in [Key.selection, Key.mode, Key.adultFilter, Key.scheduleOn, Key.scheduleStart, Key.scheduleEnd, Key.passUntil, Key.passRequestedAt, Key.backedOut, Key.backedOutDay, Key.passesDay, Key.passesToday, Key.title, Key.subtitle, Key.focusUntil, Key.focusKeepsApps, Key.limitMinutes, Key.armedMinutes, Key.limitArmedAt, Key.limitHitDay, Key.falseAlarms, Key.falseAlarmDay, Key.extraDay] {
       defaults.removeObject(forKey: key)
     }
   }

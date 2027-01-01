@@ -10,10 +10,12 @@ import { Pet } from '@/components/Pet';
 import { SafetyCards } from '@/components/SafetyCards';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
-import { HABITS } from '@/data/habits';
+import { TodayExtra } from '@/components/TodayExtra';
+import { HABITS, unitOf } from '@/data/habits';
 import { FREE_LESSONS, LESSONS } from '@/data/program';
 import { dayTotals, nextStep, planOn } from '@/lib/cutback';
 import { fromKey, greeting } from '@/lib/dates';
+import { canStepDown } from '@/lib/stepdown';
 import { alcoholFlag, useNeedsDoctor } from '@/lib/onboarding';
 import { nextMilestone } from '@/lib/progress';
 import { timelineFor } from '@/lib/timeline';
@@ -38,6 +40,7 @@ export default function Today() {
   const lessonsDone = useApp((s) => s.lessonsDone);
   const checkIns = useApp((s) => s.checkIns);
   const progress = useProgress();
+  const gated = useNeedsDoctor(progress.focus?.id);
   const { focus } = progress;
   if (!focus) return <Screen>{null}</Screen>;
 
@@ -97,6 +100,7 @@ export default function Today() {
       </Card>
 
       {focus.goal === 'cutback' ? <PlanCard habit={focus} /> : null}
+      {gated ? null : <TodayExtra habit={focus} />}
 
       <Card tint={progress.pledgedToday ? 'green' : 'white'}>
         <Label>Morning pledge</Label>
@@ -178,12 +182,12 @@ function PlanCard({ habit }: { habit: HabitView }) {
   // After a withdrawal warning, the doctor sets the pace, so the app never suggests a step.
   const doctorLed = useApp((s) => habit.id === 'alcohol' && alcoholFlag(s.answers));
   const { today } = useProgress();
-  const unit = HABITS[habit.id].unit;
+  const unit = unitOf(habit);
   if (!unit) return null;
   const plan = planOn(habit.plans, today);
   const waiting = habit.plans.find((item) => item.from > today);
   const over = plan !== undefined && habit.usedToday > plan.dailyMax;
-  const step = doctorLed ? null : nextStep(habit.plans, dayTotals(uses, habit.id), today, unit.step);
+  const step = doctorLed || habit.stepDown ? null : nextStep(habit.plans, dayTotals(uses, habit.id, habit.unit), today, unit.step);
   const { week } = habit;
 
   return (
@@ -192,16 +196,20 @@ function PlanCard({ habit }: { habit: HabitView }) {
       <Card>
         <Label>Today</Label>
         <T variant="heading">{plan ? `${habit.usedToday} of ${countWord(unit, plan.dailyMax)}` : countWord(unit, habit.usedToday)}</T>
-        {plan ? <ProgressBar share={habit.usedToday / plan.dailyMax} color={over ? colors.streak : colors.green} /> : null}
+        {plan ? <ProgressBar share={plan.dailyMax > 0 ? habit.usedToday / plan.dailyMax : 0} color={over ? colors.streak : colors.green} /> : null}
         {over ? <T color={colors.streakInk}>Over plan today. That happens, and tomorrow is a fresh day.</T> : null}
         <T variant="small" color={colors.muted}>
           {week.limit === null ? `This week: ${countWord(unit, week.used)}` : `This week: ${week.used} of ${countWord(unit, week.limit)}`}
           {week.freeGoal > 0 ? ` · ${week.freeDays} of ${week.freeGoal} days off` : ''}
         </T>
         {waiting ? <T variant="small" color={colors.muted}>{`New limit tomorrow: ${countWord(unit, waiting.dailyMax)} a day`}</T> : null}
+        {habit.rules ? <T>{`Your rules: ${habit.rules}`}</T> : null}
         <Button label="Log" icon="plus" kind="secondary" onPress={() => router.push({ pathname: '/log', params: { habit: habit.id } })} />
       </Card>
-      {!gated && !plan && !waiting ? <Button label="Set a goal" kind="secondary" onPress={() => router.push({ pathname: '/goal/[id]', params: { id: habit.id } })} /> : null}
+      {!gated && !plan && !waiting && !habit.baseline ? <Button label="Set a goal" kind="secondary" onPress={() => router.push({ pathname: '/goal/[id]', params: { id: habit.id } })} /> : null}
+      {canStepDown(habit.id) && plan && !habit.stepDown && plan.dailyMax > unit.step ? (
+        <Button label="Step down week by week" kind="ghost" onPress={() => router.push({ pathname: '/stepdown/[id]', params: { id: habit.id } })} />
+      ) : null}
       {step ? (
         <Card tint="green">
           <T variant="heading" color={colors.greenInk}>

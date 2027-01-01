@@ -16,7 +16,8 @@ type Native = {
   grantPass: (minutes: number) => void;
   endPass: () => void;
   takePassRequest: () => number;
-  stats: () => { passesToday: number; backedOut: number };
+  startFocus: (minutes: number, keepApps: boolean) => number;
+  stats: () => Stats;
   countBackedOut: () => void;
   setWidget: (widget: WidgetData) => void;
   clearAll: () => void;
@@ -25,12 +26,17 @@ type Native = {
 /** What the widgets show. `startedAt` lets a quit counter move on its own; `days` is used when it is 0. */
 export type WidgetData = { startedAt: number; days: number; level: number };
 
+/** `limitHit` and `extraUsed` are 1 or 0. */
+type Stats = { passesToday: number; backedOut: number; limitHit: number; extraUsed: number };
+const NO_STATS: Stats = { passesToday: 0, backedOut: 0, limitHit: 0, extraUsed: 0 };
+
 type NativeRules = {
   mode: Blocker['mode'];
   adultFilter: boolean;
   scheduleOn: boolean;
   scheduleStart: number;
   scheduleEnd: number;
+  limitMinutes: number;
   title: string;
   subtitle: string;
 };
@@ -81,6 +87,7 @@ export const screenTime = {
       scheduleOn: blocker.schedule.on,
       scheduleStart: toMinutes(blocker.schedule.start),
       scheduleEnd: toMinutes(blocker.schedule.end),
+      limitMinutes: blocker.dailyLimit.on ? blocker.dailyLimit.minutes : 0,
       title: shield.title,
       subtitle: shield.subtitle,
     });
@@ -96,7 +103,13 @@ export const screenTime = {
     return at > 0 && Date.now() - at * MS_PER_SECOND < REQUEST_FRESH_MS;
   },
 
-  stats: (): { passesToday: number; backedOut: number } => native?.stats() ?? { passesToday: 0, backedOut: 0 },
+  stats: (): Stats => native?.stats() ?? NO_STATS,
+
+  /** Blocks the picked apps now. Returns when it ends, in milliseconds, or null when it could not start. */
+  startFocus: (minutes: number, keepApps: boolean): number | null => {
+    const until = native?.startFocus(minutes, keepApps) ?? 0;
+    return until > 0 ? until * MS_PER_SECOND : null;
+  },
 
   countBackedOut: (): void => native?.countBackedOut(),
 

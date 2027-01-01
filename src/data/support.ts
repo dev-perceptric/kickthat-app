@@ -1,4 +1,5 @@
 /* eslint-disable ts-patterns/no-magic-numbers -- content: timeline days are data */
+import { MOVED } from './challenges';
 import type { HabitId, SafetyFlag } from './habits';
 
 /** Thought traps for the Urge screen, each with a short, kind reply. */
@@ -20,6 +21,9 @@ export const ACTIONS: Record<HabitId | 'any', string[]> = {
   scrolling: ['Put the phone face down', 'Read one page of a book', 'Stand up and stretch'],
   custom: ['Change rooms', 'Write down how you feel'],
 };
+
+/** Answers to "What helped?" after an urge passes. */
+export const HELPERS = ['Breathing', 'My why', MOVED, 'Waiting it out', 'Talking to someone', 'Something else'] as const;
 
 export const FEELINGS = ['Frustrated', 'Sad', 'Numb', 'Okay', 'Determined'] as const;
 

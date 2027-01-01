@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 
 import { HABITS, type HabitId } from '@/data/habits';
+import { activeDays } from '@/lib/activity';
 import { dayTotals, isOver, planOn, weekSummary, type WeekSummary } from '@/lib/cutback';
 import { addDays, toKey, weekOf, type DayKey } from '@/lib/dates';
 import { petStage, statsFor, type HabitStats, type PetStage } from '@/lib/progress';
@@ -27,15 +28,17 @@ export const useProgress = () => {
   const urges = useApp((s) => s.urges);
   const slips = useApp((s) => s.slips);
   const uses = useApp((s) => s.uses);
+  const checkIns = useApp((s) => s.checkIns);
   const now = useNow();
 
   return useMemo(() => {
     const today = toKey(new Date(now));
+    const active = activeDays({ pledgedDays, doneDays, checkIns, uses });
     const views: HabitView[] = habits.map((habit) => {
-      const totals = dayTotals(uses, habit.id);
+      const totals = dayTotals(uses, habit.id, habit.unit);
       return {
         ...habit,
-        ...statsFor(habit, uses, new Date(now)),
+        ...statsFor(habit, uses, new Date(now), active),
         label: habit.name || HABITS[habit.id].label,
         dayWord: dayWordFor(habit, today),
         usedToday: totals.get(today) ?? 0,
@@ -50,7 +53,7 @@ export const useProgress = () => {
     const overDays = habits
       .filter((habit) => habit.goal === 'cutback')
       .flatMap((habit) => {
-        const totals = dayTotals(uses, habit.id);
+        const totals = dayTotals(uses, habit.id, habit.unit);
         return [...totals.keys()].filter((day) => isOver(habit.plans, totals, day));
       });
     overDays.forEach((day) => slipDays.add(day));
@@ -70,6 +73,8 @@ export const useProgress = () => {
       habits: views,
       focus,
       wins,
+      /** About how much wasn't spent, across every habit. */
+      saved: views.reduce((sum, view) => sum + view.dollarsSaved, 0),
       winsToday: urges.filter((urge) => urge.outcome === 'won' && localDay(urge.at) === today).length,
       pet,
       sleepy,
@@ -79,5 +84,5 @@ export const useProgress = () => {
       mark,
       byId: (id: HabitId) => views.find((view) => view.id === id),
     };
-  }, [habits, focusId, pledgedDays, doneDays, urges, slips, uses, now]);
+  }, [habits, focusId, pledgedDays, doneDays, urges, slips, uses, checkIns, now]);
 };

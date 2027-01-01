@@ -27,11 +27,13 @@ export default function Slip() {
   const [trigger, setTrigger] = useState('');
   const [feeling, setFeeling] = useState('');
   const [change, setChange] = useState('');
+  const [restart, setRestart] = useState(false);
+  const onBreak = tracked.find((item) => item.id === habit)?.tbreak;
   const current = habit ? progress.byId(habit) : undefined;
 
   const save = () => {
     if (!habit) return;
-    actions.logSlip({ habit, trigger, feeling, change: change.trim() });
+    actions.logSlip({ habit, trigger, feeling, change: change.trim() }, restart);
     router.back();
   };
 
@@ -74,6 +76,16 @@ export default function Slip() {
           </View>
         ))}
       </View>
+
+      {onBreak ? (
+        <>
+          <Label>Your tolerance break</Label>
+          <View style={styles.list}>
+            <Option label="Carry on from today" detail="One slip doesn't undo the break." picked={!restart} onPress={() => setRestart(false)} />
+            <Option label="Start the break again" detail={`Back to day 1 of ${onBreak.days}.`} picked={restart} onPress={() => setRestart(true)} />
+          </View>
+        </>
+      ) : null}
 
       <Label>Next time, I will…</Label>
       <TextInput

@@ -2,11 +2,18 @@ import Storage from 'expo-sqlite/kv-store';
 import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
-import type { HabitId } from '@/data/habits';
+import type { ChallengeId } from '@/data/challenges';
+import { unitOf, type HabitId, type NicotineUnit } from '@/data/habits';
+import type { Normal } from '@/lib/activity';
+import { catchUp } from '@/lib/catchUp';
+import type { ActiveChallenge } from '@/lib/challenges';
 import { dayTotals, withPlan, type CutPlan } from '@/lib/cutback';
-import { todayKey, type DayKey } from '@/lib/dates';
+import { addDays, todayKey, toKey, type DayKey } from '@/lib/dates';
+import { addEarned, EARN_MINUTES, spend, stepMinutes, type EarnDay, type EarnKind } from '@/lib/earn';
 import type { FilterLock } from '@/lib/filterLock';
-import { daysBetween, statsFor } from '@/lib/progress';
+import { switchGoal } from '@/lib/goals';
+import { daysBetween, type Banked } from '@/lib/progress';
+import { buildLevels, currentLevel, easeStep, type Break, type StepDown } from '@/lib/stepdown';
 
 export type Goal = 'quit' | 'cutback';
 
@@ -23,15 +30,32 @@ export type Tracked = {
   goal: Goal;
   /** Cut-back limits, oldest first. Empty means track only, with no target. */
   plans: CutPlan[];
+  /** How nicotine is counted, when they picked something other than times. */
+  unit?: NicotineUnit;
+  banked?: Banked;
+  /** What they used on a normal day, and when we started comparing. */
+  normal?: Normal;
+  /** A running step-down plan. */
+  stepDown?: StepDown;
+  /** Logging first, to find the normal amount for a step-down plan. */
+  baseline?: { from: DayKey; target: number; weeks: number };
+  /** A running tolerance break. */
+  tbreak?: Break;
+  /** Their own rules after a tolerance break. */
+  rules?: string;
 };
 
 /** One logged use of a cut-back habit, in that habit's unit. */
-export type UseLog = { id: string; at: string; habit: HabitId; amount: number };
-export type UrgeLog = { id: string; at: string; habit: HabitId; outcome: 'won' | 'slip'; trigger?: string; seconds: number };
+export type UseLog = { id: string; at: string; habit: HabitId; amount: number; unit?: NicotineUnit };
+export type UrgeLog = { id: string; at: string; habit: HabitId; outcome: 'won' | 'slip'; trigger?: string; helped?: string; seconds: number };
 export type SlipLog = { id: string; at: string; habit: HabitId; trigger: string; feeling: string; change: string };
 export type CheckIn = { mood: number; craving: number; note: string };
 
-export type BlockMode = 'pause' | 'hard';
+/** A one-time message on Today, with an optional card to share. */
+export type Notice = { title: string; text: string; share?: { big: string; line: string } };
+export type Savings = { name: string; price: number; base: number };
+
+export type BlockMode = 'pause' | 'hard' | 'earn';
 export type Blocker = {
   /** Screen Time access granted. */
   authorized: boolean;
@@ -46,6 +70,8 @@ export type Blocker = {
   schedule: { on: boolean; start: string; end: string };
   /** Minutes a pass stays open. */
   passMinutes: number;
+  /** Total minutes a day for the picked apps. */
+  dailyLimit: { on: boolean; minutes: number };
 };
 
 export type Reminders = { pledge: boolean; pledgeTime: string; checkIn: boolean; checkInTime: string; notes: boolean };
@@ -76,6 +102,17 @@ export type AppState = {
   privacy: { faceId: boolean };
   blocker: Blocker;
   plus: boolean;
+  challenge: ActiveChallenge | null;
+  badges: { id: ChallengeId; day: DayKey }[];
+  savings: Savings | null;
+  earn: EarnDay;
+  /** They let us count steps. */
+  walk: boolean;
+  /** Plans written for a trigger, from Insights. */
+  triggerPlans: Record<string, string>;
+  /** When the current focus session ends, in milliseconds. */
+  focusUntil: number | null;
+  notice: Notice | null;
 };
 
 const STORAGE_KEY = 'kickthat.state.v1';
@@ -83,6 +120,7 @@ const SAVE_DELAY_MS = 250;
 const ID_RADIX = 36;
 const ID_RANDOM_START = 2;
 const DEFAULT_PASS_MINUTES = 5;
+const DEFAULT_LIMIT_MINUTES = 60;
 
 export const initialState: AppState = {
   onboarded: false,
@@ -112,8 +150,17 @@ export const initialState: AppState = {
     filterLock: { on: false, unlockAt: null },
     schedule: { on: false, start: '22:00', end: '07:00' },
     passMinutes: DEFAULT_PASS_MINUTES,
+    dailyLimit: { on: false, minutes: DEFAULT_LIMIT_MINUTES },
   },
   plus: false,
+  challenge: null,
+  badges: [],
+  savings: null,
+  earn: { day: '', got: {}, spent: 0 },
+  walk: false,
+  triggerPlans: {},
+  focusUntil: null,
+  notice: null,
 };
 
 type Backend = { read: () => string | null; write: (value: string) => void; clear: () => void };
@@ -188,6 +235,12 @@ const addOnce = <T>(list: T[], item: T): T[] => (list.includes(item) ? list : [.
 const updateHabit = (habits: Tracked[], id: HabitId, change: (habit: Tracked) => Tracked): Tracked[] =>
   habits.map((habit) => (habit.id === id ? change(habit) : habit));
 
+const earned = (s: AppState, kind: Exclude<EarnKind, 'steps'>): EarnDay => addEarned(s.earn, todayKey(), kind, EARN_MINUTES[kind]);
+
+/** Cutting back, counted in this unit. Starts fresh when the goal or the unit changes. */
+const cuttingIn = (s: AppState, habit: Tracked, unit: NicotineUnit | undefined): Tracked =>
+  habit.goal === 'cutback' && habit.unit === unit ? habit : { ...switchGoal(s, habit, 'cutback', new Date()), unit };
+
 /* ---------- actions ---------- */
 
 export const actions = {
@@ -217,24 +270,110 @@ export const actions = {
    * Switching goals banks the days so far and starts a new run.
    */
   setGoal: (id: HabitId, goal: Goal, limits?: Omit<CutPlan, 'from'>) =>
-    setState((s) => {
-      const totals = dayTotals(s.uses, id);
-      return {
-        habits: updateHabit(s.habits, id, (h) => {
-          const switched = h.goal !== goal;
-          const kept = switched ? [] : h.plans;
-          const plans = goal === 'cutback' && limits ? withPlan(kept, limits, totals, todayKey()) : [];
-          if (!switched) return { ...h, plans };
-          const now = new Date();
-          return { ...h, goal, plans, pastRuns: s.onboarded ? [...h.pastRuns, statsFor(h, s.uses, now).current] : h.pastRuns, startedAt: now.toISOString() };
-        }),
-      };
-    }),
+    setState((s) => ({
+      habits: updateHabit(s.habits, id, (h) => {
+        const switched = h.goal !== goal;
+        const totals = dayTotals(s.uses, id, h.unit);
+        const plans = goal === 'cutback' && limits ? withPlan(switched ? [] : h.plans, limits, totals, todayKey()) : [];
+        // Setting a goal by hand ends a step-down plan or a break.
+        const base = switched ? switchGoal(s, h, goal, new Date()) : { ...h, stepDown: undefined, baseline: undefined, tbreak: undefined };
+        return { ...base, plans };
+      }),
+    })),
+
+  /** Three days of logging first, for people who don't know their normal amount. */
+  startBaseline: (id: HabitId, unit: NicotineUnit | undefined, target: number, weeks: number) =>
+    setState((s) => ({
+      habits: updateHabit(s.habits, id, (h) => ({ ...cuttingIn(s, h, unit), plans: [], stepDown: undefined, baseline: { from: todayKey(), target, weeks } })),
+    })),
+
+  /** Starts a step-down plan today, or tomorrow when something is already logged today. */
+  startStepDown: (id: HabitId, plan: { unit: NicotineUnit | undefined; normal: number; target: number; weeks: number }) =>
+    setState((s) => ({
+      habits: updateHabit(s.habits, id, (h) => {
+        const today = todayKey();
+        const weekStart = dayTotals(s.uses, id, plan.unit).get(today) ? addDays(today, 1) : today;
+        const levels = buildLevels(plan.normal, plan.target, plan.weeks, unitOf({ id, unit: plan.unit })?.step ?? 1);
+        const base = cuttingIn(s, h, plan.unit);
+        const kept = base.plans.filter((item) => item.from < weekStart);
+        return {
+          ...base,
+          plans: [...kept, { from: weekStart, dailyMax: levels[0] ?? plan.target, freeDays: 0 }],
+          baseline: undefined,
+          stepDown: { levels, index: 0, weekStart },
+          normal: { from: base.normal?.from ?? weekStart, amount: plan.normal },
+        };
+      }),
+    })),
+
+  /** Adds a smaller step. When there is none, this step gets a fresh week. */
+  easeStepDown: (id: HabitId) =>
+    setState((s) => ({
+      habits: updateHabit(s.habits, id, (h) => {
+        if (!h.stepDown) return h;
+        const today = todayKey();
+        const stepDown = easeStep(h.stepDown, h.normal?.amount ?? 0, unitOf(h)?.step ?? 1, today) ?? { ...h.stepDown, weekStart: today };
+        return { ...h, stepDown, plans: [...h.plans.filter((item) => item.from < today), { from: today, dailyMax: currentLevel(stepDown), freeDays: 0 }] };
+      }),
+    })),
+
+  /** The normal amount for a cut-back habit, so savings can be worked out. */
+  setNormal: (id: HabitId, amount: number) =>
+    setState((s) => ({ habits: updateHabit(s.habits, id, (h) => ({ ...h, normal: { from: toKey(new Date(h.startedAt)), amount } })) })),
+
+  startBreak: (id: HabitId, days: number) =>
+    setState((s) => ({
+      habits: updateHabit(s.habits, id, (h) => ({
+        ...(h.goal === 'quit' ? h : switchGoal(s, h, 'quit', new Date())),
+        tbreak: { from: todayKey(), days },
+        rules: undefined,
+      })),
+    })),
+
+  /** Ends the break and keeps the day counter going. */
+  endBreak: (id: HabitId) => setState((s) => ({ habits: updateHabit(s.habits, id, (h) => ({ ...h, tbreak: undefined })) })),
+
+  /** Goes back with their own rules, and logs without a limit. */
+  setRules: (id: HabitId, rules: string) =>
+    setState((s) => ({ habits: updateHabit(s.habits, id, (h) => ({ ...switchGoal(s, h, 'cutback', new Date()), rules })) })),
+
+  startChallenge: (id: ChallengeId) => setState((s) => ({ challenge: { id, from: todayKey(), ticks: [], base: s.lessonsDone.length } })),
+
+  stopChallenge: () => setState(() => ({ challenge: null })),
+
+  tickChallenge: () => setState((s) => (s.challenge ? { challenge: { ...s.challenge, ticks: addOnce(s.challenge.ticks, todayKey()) } } : {})),
+
+  setSavings: (savings: Savings | null) => setState(() => ({ savings })),
+
+  earn: (kind: Exclude<EarnKind, 'steps'>) => setState((s) => ({ earn: earned(s, kind) })),
+
+  setWalk: (walk: boolean) => setState(() => ({ walk })),
+
+  earnSteps: (steps: number) => setState((s) => (stepMinutes(steps) > 0 ? { earn: addEarned(s.earn, todayKey(), 'steps', stepMinutes(steps)) } : {})),
+
+  /** Takes minutes from today's balance. Returns false when there aren't enough. */
+  spendMinutes: (minutes: number): boolean => {
+    const earn = spend(state.earn, todayKey(), minutes);
+    if (earn) setState(() => ({ earn }));
+    return earn !== null;
+  },
+
+  setTriggerPlan: (trigger: string, plan: string) => setState((s) => ({ triggerPlans: { ...s.triggerPlans, [trigger]: plan } })),
+
+  setFocusUntil: (focusUntil: number | null) => setState(() => ({ focusUntil })),
+
+  clearNotice: () => setState(() => ({ notice: null })),
+
+  /** Moves plans, challenges and focus sessions up to now. Does nothing when there is nothing to move. */
+  catchUp: () => {
+    const change = catchUp(state, new Date());
+    if (Object.keys(change).length > 0) setState(() => change);
+  },
 
   setDoctorOk: () => setState(() => ({ doctorOk: true })),
 
   logUse: (habit: HabitId, amount: number, at: Date) =>
-    setState((s) => ({ uses: [{ id: newId(), at: at.toISOString(), habit, amount }, ...s.uses] })),
+    setState((s) => ({ uses: [{ id: newId(), at: at.toISOString(), habit, amount, unit: s.habits.find((h) => h.id === habit)?.unit }, ...s.uses] })),
 
   removeUse: (id: string) => setState((s) => ({ uses: s.uses.filter((use) => use.id !== id) })),
 
@@ -255,17 +394,21 @@ export const actions = {
       };
     }),
 
-  pledge: () => setState((s) => ({ pledgedDays: addOnce(s.pledgedDays, todayKey()) })),
+  pledge: () => setState((s) => ({ earn: earned(s, 'pledge'), pledgedDays: addOnce(s.pledgedDays, todayKey()) })),
 
   kickIt: () => setState((s) => ({ doneDays: addOnce(s.doneDays, todayKey()) })),
 
-  saveCheckIn: (checkIn: CheckIn) => setState((s) => ({ checkIns: { ...s.checkIns, [todayKey()]: checkIn } })),
+  saveCheckIn: (checkIn: CheckIn) => setState((s) => ({ earn: earned(s, 'checkIn'), checkIns: { ...s.checkIns, [todayKey()]: checkIn } })),
 
   logUrge: (urge: Omit<UrgeLog, 'id' | 'at'>) =>
     setState((s) => ({ urges: [{ ...urge, id: newId(), at: new Date().toISOString() }, ...s.urges] })),
 
+  /** Adds what set off the last urge, or what helped. Both are optional. */
+  noteLastUrge: (note: Pick<UrgeLog, 'trigger' | 'helped'>) =>
+    setState((s) => ({ urges: s.urges.map((urge, index) => (index === 0 ? { ...urge, ...note } : urge)) })),
+
   /** Ends the current run. Total days and best streak keep it. */
-  logSlip: (slip: Omit<SlipLog, 'id' | 'at'>) =>
+  logSlip: (slip: Omit<SlipLog, 'id' | 'at'>, restartBreak = false) =>
     setState((s) => {
       const now = new Date();
       return {
@@ -274,11 +417,13 @@ export const actions = {
           ...h,
           pastRuns: [...h.pastRuns, daysBetween(new Date(h.startedAt), now)],
           startedAt: now.toISOString(),
+          tbreak: h.tbreak && restartBreak ? { ...h.tbreak, from: toKey(now) } : h.tbreak,
         })),
       };
     }),
 
-  finishLesson: (day: number) => setState((s) => ({ lessonsDone: addOnce(s.lessonsDone, day) })),
+  finishLesson: (day: number) =>
+    setState((s) => (s.lessonsDone.includes(day) ? {} : { earn: earned(s, 'lesson'), lessonsDone: [...s.lessonsDone, day] })),
 
   setReminders: (reminders: Partial<Reminders>) => setState((s) => ({ reminders: { ...s.reminders, ...reminders } })),
 

@@ -9,6 +9,7 @@ import { Screen } from '@/components/Screen';
 import { Stepper } from '@/components/Stepper';
 import { T } from '@/components/T';
 import { manageSubscription, restorePurchases } from '@/services/purchases';
+import { deleteJournal } from '@/services/journal';
 import { askPermission, clearReminders, syncReminders } from '@/services/notifications';
 import { screenTime, toMinutes } from '@/services/screenTime';
 import { actions, useApp, type Reminders } from '@/store/app';
@@ -63,7 +64,7 @@ export default function Me() {
   };
 
   const deleteAll = () =>
-    Alert.alert('Delete all your data?', 'Your counters, logs and settings will be removed from this phone. This cannot be undone. It does not cancel a subscription.', [
+    Alert.alert('Delete all your data?', 'Your counters, logs, journal and settings will be removed from this phone. This cannot be undone. It does not cancel a subscription.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
@@ -72,6 +73,7 @@ export default function Me() {
           clearReminders();
           screenTime.clearAll();
           actions.deleteEverything();
+          deleteJournal().catch(() => Alert.alert('Your journal is still here', 'Everything else is gone, but we could not delete the journal. Please try again, or delete the app.'));
         },
       },
     ]);

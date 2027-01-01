@@ -20,7 +20,7 @@ const STEPS = [
   { title: `Day ${TRIAL_DAYS}`, text: 'Your year starts. Cancel anytime before.', color: colors.blue },
 ] as const;
 
-const GETS = ['Every habit, not just one', 'The 30-day plan and daily lessons', 'Full blocker: block hours, hard block and a filter lock', 'A daily coaching note at your hardest time'] as const;
+const GETS = ['Every habit, not just one', 'The 30-day plan and daily lessons', 'Full blocker: block hours, daily limits, longer focus and a filter lock', 'Insights, step-down plans, challenges and an unlimited journal', 'A daily coaching note at your hardest time'] as const;
 
 /** People who only track are waiting for a doctor's advice, so the title makes no promise about quitting or cutting back. */
 const planTitle = (habit: Tracked | undefined, word: string, date: string): string => {

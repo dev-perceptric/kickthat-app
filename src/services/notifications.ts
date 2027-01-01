@@ -3,6 +3,7 @@ import { Platform } from 'react-native';
 
 import type { TRIGGERS } from '@/data/habits';
 import { DEFAULT_NOTE_TIME, NOTE_TIMES, NOTES } from '@/data/notes';
+import { hourCounts, momentsFrom, riskyWindow } from '@/lib/insights';
 import { getState } from '@/store/app';
 
 const PLEDGE_ID = 'kickthat.pledge';
@@ -44,7 +45,11 @@ const daily = (identifier: string, time: string, content: { title: string; body:
 
 const cancel = (identifier: string): Promise<void> => Notifications.cancelScheduledNotificationAsync(identifier).catch(() => undefined);
 
+/** The start of their hardest hours once there is enough to go on, or a guess from the triggers they picked. */
 const noteTime = (triggers: string[]): string => {
+  const { urges, slips } = getState();
+  const risky = riskyWindow(hourCounts(momentsFrom(urges, slips)));
+  if (risky) return `${risky.start}:00`;
   const picked = (Object.keys(NOTE_TIMES) as (typeof TRIGGERS)[number][]).find((trigger) => triggers.includes(trigger));
   return (picked && NOTE_TIMES[picked]) ?? DEFAULT_NOTE_TIME;
 };
