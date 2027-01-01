@@ -2,7 +2,7 @@
 
 Quit porn, weed, drinking, vaping or doomscrolling, or cut back on them. One day at a time.
 
-An iPhone app built with Expo (SDK 58), Expo Router and our own Swift module for Apple Screen Time. Same spirit as SayHallelujah: private, kind, and everything on the phone.
+An iPhone app built with Expo (SDK 58), Expo Router and our own Swift module for Apple Screen Time. Same spirit as SayHallelujah: private and kind. Everything stays on the phone unless you turn on buddies, groups or backup.
 
 The full feature plan is in [`docs/plan.md`](docs/plan.md). The daily-use batch is in [`docs/next-build.md`](docs/next-build.md). Research on QUITTR, Brainbuddy, Relay, I Am Sober, Opal and others is in [`docs/research`](docs/research).
 
@@ -32,13 +32,20 @@ The full feature plan is in [`docs/plan.md`](docs/plan.md). The daily-use batch 
 - **Daily limit** (Plus): 15 to 180 minutes for the picked apps, then blocked until midnight.
 - **Earn your scroll** (Plus): minutes from lessons, check-ins, walking and more. Urges, slips and days free never earn any.
 
+### With other people (needs the server)
+
+- **Buddies:** up to 3, joined by a code. They see your day count (and your habit's name if you choose), and ready-made notes go both ways. The Urge screen can ask them for help. Someone can also join only to support you, with no habit of their own.
+- **Groups:** up to 12 people, 18 and over, by code only. Wins, hard times and thoughts, with hearts, report, block and remove. Links, phone numbers and slurs are refused, and heavy words bring up the crisis lines.
+- **Backup:** days, logs and journal, locked on the phone with a recovery code. A new phone gets your buddies and groups back too.
+
+All three are off until someone turns them on. The app hides them until the server's address is set. See [`server/supabase/README.md`](server/supabase/README.md).
+
 Focus, the daily limit and earned minutes need a test on a real iPhone before anyone relies on them.
 
 ## Not built yet
 
 - Control Center button.
-- AI coach, support person, teams, faith mode (v1.1 and v2 in the plan).
-- Sign in with Apple and backup.
+- AI coach, faith mode, audio, an Apple Watch app and Vietnamese.
 
 ## Run it
 
@@ -98,7 +105,8 @@ src/app          screens (Expo Router)
 src/components   shared UI: Raised (3D press), Button, Option, Card, Pet, Breath, Hold, Step
 src/data         habits and quizzes, lessons, timelines, crisis lines
 src/lib          counting rules (pure, tested), dates, onboarding order
-src/services     Screen Time, notifications, purchases, the journal, steps
+src/services     Screen Time, notifications, purchases, the journal, steps, buddies and groups, backup
+server           the database and setup script for OVH
 src/store        app state, saved on the phone
 modules          Swift Screen Time module
 targets          Screen Time extensions and widgets
@@ -117,6 +125,6 @@ Duolingo's shapes (3D buttons with a 4px edge, 2px card edges, Nunito, uppercase
 | Blocker and adult filter | $0 (on the phone) | $0 |
 | RevenueCat | Free under $2.5K monthly revenue | 1% of revenue above that (check) |
 | Expo EAS | Free tier | $19–99/month (check) |
-| Supabase (when accounts ship) | Free | $25/month (check) |
+| Supabase on your OVH server | $0 extra | Needs more memory on the server (check) |
 
-This build adds no server cost: everything runs on the phone.
+Alerts go through Expo's push service, which is free.

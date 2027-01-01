@@ -1,11 +1,13 @@
 import { router, type Href } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { BuddyAlert } from '@/components/BuddyAlert';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { ProgressBar } from '@/components/Controls';
 import { countWord } from '@/components/GoalEditor';
 import { Icon } from '@/components/Icon';
+import { NoHabit } from '@/components/NoHabit';
 import { Pet } from '@/components/Pet';
 import { SafetyCards } from '@/components/SafetyCards';
 import { Screen } from '@/components/Screen';
@@ -21,6 +23,7 @@ import { alcoholFlag } from '@/lib/safety';
 import { nextMilestone } from '@/lib/progress';
 import { timelineFor } from '@/lib/timeline';
 import { useProgress, type DayMark, type HabitView } from '@/lib/useProgress';
+import { onlineReady } from '@/services/online';
 import { actions, useApp } from '@/store/app';
 import { colors, radius, size, space } from '@/theme';
 
@@ -43,7 +46,7 @@ export default function Today() {
   const progress = useProgress();
   const gated = useNeedsDoctor(progress.focus?.id);
   const { focus } = progress;
-  if (!focus) return <Screen>{null}</Screen>;
+  if (!focus) return <NoHabit />;
 
   const milestone = nextMilestone(focus.current);
   const lesson = LESSONS[Math.min(lessonsDone.length, LESSONS.length - 1)];
@@ -55,19 +58,28 @@ export default function Today() {
   return (
     <Screen tabs>
       <View style={styles.header}>
-        <View>
+        <View style={styles.flex}>
           <T variant="small" color={colors.muted}>
             {fromKey(progress.today).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })}
           </T>
           <T variant="title">{name ? `${greeting()}, ${name}` : greeting()}</T>
         </View>
-        <View style={styles.streak} accessibilityLabel={`${focus.current} day streak`}>
-          <Icon name="flame" color={colors.streak} size={size.iconSmall} />
-          <T variant="option" color={colors.streakInk}>
-            {focus.current}
-          </T>
+        <View style={styles.corner}>
+          {onlineReady ? (
+            <Pressable accessibilityRole="button" accessibilityLabel="Buddies and groups" onPress={() => router.push('/people')} style={styles.people}>
+              <Icon name="people" color={colors.greenInk} size={size.iconSmall} />
+            </Pressable>
+          ) : null}
+          <View style={styles.streak} accessibilityLabel={`${focus.current} day streak`}>
+            <Icon name="flame" color={colors.streak} size={size.iconSmall} />
+            <T variant="option" color={colors.streakInk}>
+              {focus.current}
+            </T>
+          </View>
         </View>
       </View>
+
+      <BuddyAlert />
 
       <View style={styles.week}>
         {progress.week.map(({ day, mark }) => {
@@ -250,6 +262,8 @@ function HabitCard({ habit, winsToday }: { habit: HabitView; winsToday: number }
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' },
+  corner: { flexDirection: 'row', gap: space.sm },
+  people: { width: size.chip, height: size.chip, borderRadius: radius.pill, backgroundColor: colors.greenSoft, alignItems: 'center', justifyContent: 'center' },
   streak: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -11,9 +11,11 @@ import { FullWindowOverlay } from 'react-native-screens';
 import { Button } from '@/components/Button';
 import { Pet } from '@/components/Pet';
 import { T } from '@/components/T';
+import { useOnlineSync } from '@/lib/useOnlineSync';
 import { useCatchUp } from '@/lib/useCatchUp';
 import { useWidgetSync } from '@/lib/useWidgetSync';
 import { startPurchases } from '@/services/purchases';
+import { usePush } from '@/services/push';
 import { screenTime } from '@/services/screenTime';
 import { getState, useApp } from '@/store/app';
 import { colors, fontFiles, space, stackHeader } from '@/theme';
@@ -74,6 +76,8 @@ export default function RootLayout() {
   const { covered, locked, unlock } = useLock();
   useWidgetSync();
   useCatchUp();
+  useOnlineSync();
+  usePush();
 
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hideAsync();
@@ -127,7 +131,7 @@ export default function RootLayout() {
           <Stack.Screen name="goal/[id]" options={{ headerShown: true, title: '' }} />
           <Stack.Screen name="add/[id]" />
           <Stack.Screen name="log" options={{ presentation: 'modal' }} />
-          {['insights', 'challenges', 'savings', 'share', 'break', 'focus', 'earn', 'stepdown/[id]', 'journal/index', 'journal/[id]'].map((name) => (
+          {['insights', 'challenges', 'savings', 'share', 'break', 'focus', 'earn', 'stepdown/[id]', 'journal/index', 'journal/[id]', 'people/index', 'people/join', 'people/buddy/[id]', 'people/group/new', 'people/group/[id]', 'people/group/about/[id]', 'backup/index', 'backup/restore'].map((name) => (
             <Stack.Screen key={name} name={name} options={{ headerShown: true, title: '' }} />
           ))}
           <Stack.Screen name="crisis" options={{ presentation: 'modal' }} />

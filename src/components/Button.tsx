@@ -47,7 +47,7 @@ export function Button({ label, onPress, kind = 'primary', icon, disabled, style
       style={style}
       faceStyle={styles.face}>
       {icon ? <Icon name={icon} color={look.text} size={size.iconSmall} weight="bold" /> : null}
-      <T variant="button" color={look.text}>
+      <T variant="button" color={look.text} center>
         {label}
       </T>
     </Raised>

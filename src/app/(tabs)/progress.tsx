@@ -5,6 +5,7 @@ import { Card, Label } from '@/components/Card';
 import { ProgressBar, Row } from '@/components/Controls';
 import { Icon, type IconName } from '@/components/Icon';
 import { Pet } from '@/components/Pet';
+import { NoHabit } from '@/components/NoHabit';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
 import { FREE_LESSONS, LESSONS } from '@/data/program';
@@ -38,7 +39,7 @@ export default function Progress() {
   const savings = useApp((s) => s.savings);
   const progress = useProgress();
   const { focus, pet } = progress;
-  if (!focus) return <Screen>{null}</Screen>;
+  if (!focus) return <NoHabit />;
 
   const stats = [
     { value: String(focus.current), label: focus.dayWord, color: colors.greenInk },

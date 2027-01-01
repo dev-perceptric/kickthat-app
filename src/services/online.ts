@@ -1,0 +1,137 @@
+import { createClient, isAuthRetryableFetchError, type SupabaseClient } from '@supabase/supabase-js';
+import { digestStringAsync, CryptoDigestAlgorithm, getRandomBytesAsync } from 'expo-crypto';
+import Storage from 'expo-sqlite/kv-store';
+import { AppState, Platform } from 'react-native';
+
+import { actions, getState } from '@/store/app';
+
+/**
+ * The connection to our own server. It's only opened after someone turns on buddies, groups or backup.
+ * Both values are public and ship inside the app. Without them, the app hides everything that needs the server.
+ */
+const SERVER_URL = process.env.EXPO_PUBLIC_SUPABASE_URL ?? '';
+const SERVER_KEY = process.env.EXPO_PUBLIC_SUPABASE_KEY ?? '';
+export const onlineReady = Boolean(SERVER_URL && SERVER_KEY);
+
+const SECRET_BYTES = 32;
+const HEX = 16;
+const HEX_DIGITS = 2;
+
+/** Words for the errors the server raises on purpose. */
+const MESSAGES = {
+  words_blocked: 'Please leave out links, phone numbers and hurtful words.',
+  too_long: 'That is a little long. Please shorten it.',
+  empty: 'Please write something first.',
+  slow_down: "That's a lot in a short time. Please try again later.",
+  buddy_limit: 'Each person can have up to 3 buddies, and one of you is there already.',
+  not_buddies: "You two aren't buddies any more.",
+  own_code: 'That is your own code. Send it to your buddy.',
+  too_many_tries: 'Too many wrong codes. Please try again in an hour.',
+  group_full: 'This group is full. Groups hold 12 people.',
+  group_limit: 'You can be in up to 5 groups.',
+  not_member: "You're not in this group any more.",
+  not_owner: 'Only the person who runs this group can do that.',
+  not_allowed: "You can't do that.",
+  adults_only: 'Groups are for people 18 and over. You can still add a buddy.',
+  account_gone: 'Please try again.',
+  moved: 'Your buddies and groups moved to another phone.',
+  other_phone: 'Another phone is using this backup now.',
+  journal: "Your journal can't be opened, so we can't back it up. Open the Journal to fix it first.",
+  too_big: 'Your backup is too big to save.',
+} as const;
+type Reason = keyof typeof MESSAGES | 'offline';
+
+export class OnlineError extends Error {
+  constructor(readonly reason: Reason) {
+    super(reason === 'offline' ? "We couldn't reach the server. Check your connection and try again." : MESSAGES[reason]);
+  }
+}
+
+/** The kind words for any error a screen catches. */
+export const errorText = (error: unknown): string => (error instanceof OnlineError ? error.message : new OnlineError('offline').message);
+
+const toError = (message: string): OnlineError => {
+  const known = (Object.keys(MESSAGES) as (keyof typeof MESSAGES)[]).find((reason) => message.includes(reason));
+  return new OnlineError(known ?? 'offline');
+};
+
+let client: SupabaseClient | undefined;
+const db = (): SupabaseClient => {
+  if (client) return client;
+  client = createClient(SERVER_URL, SERVER_KEY, {
+    auth: { storage: Platform.OS === 'web' ? globalThis.localStorage : Storage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false },
+  });
+  if (Platform.OS !== 'web') {
+    const { auth } = client;
+    AppState.addEventListener('change', (next) => (next === 'active' ? auth.startAutoRefresh() : auth.stopAutoRefresh()));
+  }
+  return client;
+};
+
+export const randomHex = async (bytes = SECRET_BYTES): Promise<string> =>
+  [...(await getRandomBytesAsync(bytes))].map((byte) => byte.toString(HEX).padStart(HEX_DIGITS, '0')).join('');
+
+export const sha256 = (text: string): Promise<string> => digestStringAsync(CryptoDigestAlgorithm.SHA256, text);
+
+const run = async <T>(name: string, args: object): Promise<T> => {
+  const { data, error } = await db().rpc(name, args);
+  if (error) throw toError(error.message);
+  return data as T;
+};
+
+/** A new account with no form: no email, phone number or password. Returns true when it had to make one. */
+const signIn = async (): Promise<boolean> => {
+  const { data, error } = await db().auth.getSession();
+  // Being offline isn't the same as being signed out. Making a new account here would lose someone's buddies.
+  if (error && isAuthRetryableFetchError(error)) throw new OnlineError('offline');
+  if (data.session) return false;
+  const made = await db().auth.signInAnonymously();
+  if (made.error) throw new OnlineError('offline');
+  return true;
+};
+
+/** Takes over the account from before, then changes the secret so the old phone can't take it back. */
+const moveHere = async (): Promise<void> => {
+  const { moveSecret, name } = getState().online;
+  if (!(await run<boolean>('move_here', { secret: moveSecret }))) {
+    actions.buddiesMoved();
+    throw new OnlineError('moved');
+  }
+  const next = await randomHex();
+  await run('save_me', { name, move_hash: await sha256(next) });
+  actions.setOnline({ moving: false, moveSecret: next });
+};
+
+let connecting: Promise<void> | undefined;
+const connect = (): Promise<void> => {
+  connecting ??= (async () => {
+    const fresh = await signIn();
+    const { on, moving } = getState().online;
+    if (on && (fresh || moving)) await moveHere();
+  })().finally(() => {
+    connecting = undefined;
+  });
+  return connecting;
+};
+
+/** Calls a function on the server. Throws an `OnlineError` with words that are ready to show. */
+export const call = async <T = void>(name: string, args: object = {}): Promise<T> => {
+  if (!onlineReady) throw new OnlineError('offline');
+  try {
+    await connect();
+    return await run<T>(name, args).catch(async (error: unknown) => {
+      if (!(error instanceof OnlineError) || error.reason !== 'account_gone') throw error;
+      // The account was deleted or moved. Signing in again finds out which, and lets a backup carry on.
+      await forgetAccount();
+      await connect();
+      return run<T>(name, args);
+    });
+  } catch (error) {
+    throw error instanceof OnlineError ? error : new OnlineError('offline');
+  }
+};
+
+/** Signs this phone out. The account itself has to be deleted first, or it stays on the server. */
+export const forgetAccount = async (): Promise<void> => {
+  await db().auth.signOut({ scope: 'local' });
+};

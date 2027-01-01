@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { AskBuddy } from '@/components/AskBuddy';
 import { Breath } from '@/components/Breath';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
@@ -129,6 +130,7 @@ export default function Urge() {
             <T variant="small">{EMERGENCY_SIGNS}</T>
           </Card>
         ) : null}
+        <AskBuddy />
         {why ? (
           <Card tint="green">
             <Label color={colors.greenInk}>Your why</Label>
@@ -208,7 +210,7 @@ export default function Urge() {
           You beat it.
         </T>
         <T color={colors.muted} center>
-          {`That's ${progress.wins} ${progress.wins === 1 ? 'urge' : 'urges'} beaten. Your buddy grew a little.`}
+          {`That's ${progress.wins} ${progress.wins === 1 ? 'urge' : 'urges'} beaten. Your pet grew a little.`}
         </T>
       </View>
       <Label>What set it off? (optional)</Label>

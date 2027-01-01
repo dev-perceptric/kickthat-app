@@ -109,6 +109,16 @@ export const useJournal = (): Journal => {
   return useSyncExternalStore(subscribe, () => journal, () => journal);
 };
 
+/** Waits for the journal and returns every entry. Null means it can't be read right now. */
+export const readJournal = async (): Promise<Entry[] | null> => {
+  load();
+  await opening;
+  return journal.status === 'ready' ? journal.entries : null;
+};
+
+/** Calls back when an entry changes. */
+export const onJournalChange = subscribe;
+
 /** Saves a new entry, or changes an old one when `id` is set. Throws when it can't be saved. */
 export const saveEntry = async (entry: Omit<Entry, 'id' | 'at' | 'opened'> & Partial<Pick<Entry, 'id' | 'at' | 'opened'>>): Promise<void> => {
   const full: Entry = { ...entry, id: entry.id ?? newId(), at: entry.at ?? new Date().toISOString(), opened: entry.opened ?? false };

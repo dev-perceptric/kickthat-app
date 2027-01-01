@@ -76,6 +76,27 @@ export type Blocker = {
 
 export type Reminders = { pledge: boolean; pledgeTime: string; checkIn: boolean; checkInTime: string; notes: boolean };
 
+/** Buddies and groups. Off until someone turns them on, and nothing is sent before that. */
+export type Online = {
+  on: boolean;
+  /** The name other people see. */
+  name: string;
+  shareDays: boolean;
+  shareHabit: boolean;
+  /** Push alerts from buddies and groups. */
+  alerts: boolean;
+  /** Proves this is the same person after moving to a new phone. */
+  moveSecret: string;
+  /** Just restored from a backup, and still has to take over the old phone's account. */
+  moving: boolean;
+  /** Kept here so the Urge screen can ask for help right away. */
+  buddies: { id: string; name: string }[];
+};
+
+export type BackupProblem = 'offline' | 'otherPhone' | 'noCode' | 'journal' | 'tooBig';
+/** The locked backup. Its recovery code lives in the keychain, never here. */
+export type Backup = { on: boolean; device: string; savedAt: string | null; problem: BackupProblem | null };
+
 export type AppState = {
   onboarded: boolean;
   name: string;
@@ -113,6 +134,8 @@ export type AppState = {
   /** When the current focus session ends, in milliseconds. */
   focusUntil: number | null;
   notice: Notice | null;
+  online: Online;
+  backup: Backup;
 };
 
 const STORAGE_KEY = 'kickthat.state.v1';
@@ -161,6 +184,8 @@ export const initialState: AppState = {
   triggerPlans: {},
   focusUntil: null,
   notice: null,
+  online: { on: false, name: '', shareDays: true, shareHabit: false, alerts: true, moveSecret: '', moving: false, buddies: [] },
+  backup: { on: false, device: '', savedAt: null, problem: null },
 };
 
 type Backend = { read: () => string | null; write: (value: string) => void; clear: () => void };
@@ -181,19 +206,21 @@ const nativeBackend: Backend = {
 
 const backend = Platform.OS === 'web' ? webBackend : nativeBackend;
 
+/** Fields added after a save was made get their defaults here. */
+const hydrate = (saved: Partial<AppState>): AppState => ({
+  ...initialState,
+  ...saved,
+  habits: (saved.habits ?? []).map((habit) => ({ ...habit, goal: habit.goal ?? 'quit', plans: habit.plans ?? [] })),
+  reminders: { ...initialState.reminders, ...saved.reminders },
+  blocker: { ...initialState.blocker, ...saved.blocker },
+  online: { ...initialState.online, ...saved.online },
+  backup: { ...initialState.backup, ...saved.backup },
+});
+
 const load = (): AppState => {
   try {
     const raw = backend.read();
-    if (!raw) return initialState;
-    const saved = JSON.parse(raw) as Partial<AppState>;
-    return {
-      ...initialState,
-      ...saved,
-      // Fields added after the first build get their defaults here.
-      habits: (saved.habits ?? []).map((habit) => ({ ...habit, goal: habit.goal ?? 'quit', plans: habit.plans ?? [] })),
-      reminders: { ...initialState.reminders, ...saved.reminders },
-      blocker: { ...initialState.blocker, ...saved.blocker },
-    };
+    return raw ? hydrate(JSON.parse(raw) as Partial<AppState>) : initialState;
   } catch {
     return initialState;
   }
@@ -218,7 +245,7 @@ export const setState = (update: (current: AppState) => Partial<AppState>): void
   scheduleSave();
 };
 
-const subscribe = (listener: () => void): (() => void) => {
+export const subscribe = (listener: () => void): (() => void) => {
   listeners.add(listener);
   return () => listeners.delete(listener);
 };
@@ -433,6 +460,25 @@ export const actions = {
   setPrivacy: (privacy: Partial<AppState['privacy']>) => setState((s) => ({ privacy: { ...s.privacy, ...privacy } })),
 
   setBlocker: (blocker: Partial<Blocker>) => setState((s) => ({ blocker: { ...s.blocker, ...blocker } })),
+
+  setOnline: (online: Partial<Online>) => setState((s) => ({ online: { ...s.online, ...online } })),
+
+  /** Their account now belongs to another phone, so buddies and groups stop here. Today tells them why. */
+  buddiesMoved: () =>
+    setState((s) => ({
+      online: { ...s.online, on: false, moving: false, moveSecret: '', buddies: [] },
+      notice: { title: 'Your buddies moved', text: 'Your buddies and groups are on your other phone now. Your days and journal are still here.' },
+    })),
+
+  setBackup: (backup: Partial<Backup>) => setState((s) => ({ backup: { ...s.backup, ...backup } })),
+
+  /** Opens the app for someone who came to support a buddy. They have no habit, so the daily reminders are off. */
+  startSupporting: (name: string, age: string) => 
+    setState((s) => ({ onboarded: true, habits: [], focus: null, name, age, reminders: { ...s.reminders, pledge: false, checkIn: false, notes: false } })),
+
+  /** Puts a backup on this phone. Plus, Face ID and the blocker belong to the phone, so they stay as they are. */
+  restore: (saved: Partial<AppState>, backup: Backup) =>
+    setState((s) => ({ ...hydrate(saved), plus: s.plus, privacy: s.privacy, blocker: s.blocker, focusUntil: s.focusUntil, notice: null, backup })),
 
   setPlus: (plus: boolean) => setState(() => ({ plus })),
 

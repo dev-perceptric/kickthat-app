@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet } from 'react-native';
 
+import { useApp } from '@/store/app';
 import { colors, radius, size, space } from '@/theme';
 import { Icon } from './Icon';
 import { Raised } from './Raised';
@@ -8,8 +9,10 @@ import { T } from './T';
 
 const FROM_BOTTOM = 96;
 
-/** The round red Urge button that floats above the tab bar on every tab. Free forever. */
+/** The round red Urge button that floats above the tab bar on every tab. Free forever. People with no habit don't need it. */
 export function UrgeButton() {
+  const hasHabit = useApp((s) => s.habits.length > 0);
+  if (!hasHabit) return null;
   return (
     <Raised
       accessibilityRole="button"

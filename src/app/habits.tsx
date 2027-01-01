@@ -30,7 +30,7 @@ export default function Habits() {
     const has = picked.has(id);
     if (has && habits.length === 1) return;
     if (has) remove(id);
-    else if (plus) router.push({ pathname: '/add/[id]', params: { id } });
+    else if (plus || habits.length === 0) router.push({ pathname: '/add/[id]', params: { id } });
     else router.push('/paywall');
   };
 

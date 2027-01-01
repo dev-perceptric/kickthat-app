@@ -29,7 +29,7 @@ const finishedChallenge = (s: AppState, now: Date, today: DayKey): Partial<AppSt
     badges: [...s.badges, { id: s.challenge.id, day: today }],
     notice: {
       title: `You finished ${view.challenge.title}`,
-      text: 'You earned a badge, and your buddy has a scarf to wear.',
+      text: 'You earned a badge, and your pet has a scarf to wear.',
       share: { big: String(view.challenge.goal), line: view.challenge.id === 'dryMonth' ? 'days. Challenge done.' : `${view.challenge.unit}. Challenge done.` },
     },
   };

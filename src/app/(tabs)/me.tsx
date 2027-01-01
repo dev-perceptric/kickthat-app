@@ -9,6 +9,9 @@ import { Screen } from '@/components/Screen';
 import { Stepper } from '@/components/Stepper';
 import { T } from '@/components/T';
 import { manageSubscription, restorePurchases } from '@/services/purchases';
+import { forgetCode, turnOffBackup } from '@/services/backup';
+import { onlineReady } from '@/services/online';
+import { turnOff } from '@/services/people';
 import { deleteJournal } from '@/services/journal';
 import { askPermission, clearReminders, syncReminders } from '@/services/notifications';
 import { screenTime, toMinutes } from '@/services/screenTime';
@@ -45,6 +48,8 @@ export default function Me() {
   const reminders = useApp((s) => s.reminders);
   const habits = useApp((s) => s.habits);
   const focusUntil = useApp((s) => s.focusUntil);
+  const online = useApp((s) => s.online.on);
+  const backup = useApp((s) => s.backup);
 
   const setReminder = async (change: Partial<Reminders>) => {
     actions.setReminders(change);
@@ -64,17 +69,36 @@ export default function Me() {
     if (result.success) actions.setPrivacy({ faceId: true });
   };
 
+  const deleteOnline = async () => {
+    if (backup.on) await turnOffBackup();
+    if (online) await turnOff();
+  };
+
+  const deleteHere = () => {
+    clearReminders();
+    screenTime.clearAll();
+    actions.deleteEverything();
+    forgetCode().catch(() => undefined);
+    deleteJournal().catch(() => Alert.alert('Your journal is still here', 'Everything else is gone, but we could not delete the journal. Please try again, or delete the app.'));
+  };
+
   const deleteAll = () =>
-    Alert.alert('Delete all your data?', `Your counters, logs, journal and settings will be removed from this phone. This cannot be undone. It does not cancel a subscription.${focusUntil ? ' Your focus session still runs to its end, and then your picked apps are forgotten too.' : ''}`, [
+    Alert.alert('Delete all your data?', `Your counters, logs, journal and settings will be removed from this phone.${online || backup.on ? ' Your buddies, groups and backup will be deleted from our server too.' : ''} This cannot be undone. It does not cancel a subscription.${focusUntil ? ' Your focus session still runs to its end, and then your picked apps are forgotten too.' : ''}`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => {
-          clearReminders();
-          screenTime.clearAll();
-          actions.deleteEverything();
-          deleteJournal().catch(() => Alert.alert('Your journal is still here', 'Everything else is gone, but we could not delete the journal. Please try again, or delete the app.'));
+        onPress: async () => {
+          try {
+            await deleteOnline();
+            deleteHere();
+          } catch {
+            // The phone holds the only way to reach the server copy, so don't delete it without asking first.
+            Alert.alert("We couldn't reach the server", 'Nothing is deleted yet. Check your connection and try again, so your online copy goes too.', [
+              { text: 'OK', style: 'cancel' },
+              { text: 'Delete this phone only', style: 'destructive', onPress: deleteHere },
+            ]);
+          }
         },
       },
     ]);
@@ -90,6 +114,13 @@ export default function Me() {
           {why}
         </T>
       </Card>
+
+      {onlineReady ? (
+        <Card>
+          <Row label="Buddies and groups" value={online ? 'On' : 'Off'} onPress={() => router.push('/people')} />
+          <Row label="Backup" value={backup.on ? (backup.problem ? 'Needs a look' : 'On') : 'Off'} onPress={() => router.push('/backup')} />
+        </Card>
+      ) : null}
 
       <Label>Reminders</Label>
       <Card>
@@ -112,7 +143,9 @@ export default function Me() {
           <Toggle label="Face ID lock" on={privacy.faceId} onChange={setFaceId} />
         </Row>
         <T variant="small" color={colors.muted}>
-          Your answers and logs stay on this phone. Notifications and widgets never name your habit. No ads.
+          {onlineReady
+            ? "Your answers and logs stay on this phone. If you turn on buddies or groups, only what you choose to share is sent. Backups are locked with a code only you have. Reminders and widgets never name your habit. No ads."
+            : 'Your answers and logs stay on this phone. Notifications and widgets never name your habit. No ads.'}
         </T>
       </Card>
 

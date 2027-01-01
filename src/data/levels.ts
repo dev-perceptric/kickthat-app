@@ -7,7 +7,7 @@ export const MILESTONES = [1, 3, 7, 14, 30, 60, 90, 180, 365] as const;
 export const PET_LEVELS = [
   { at: 0, name: 'Sprout' },
   { at: 5, name: 'Seedling' },
-  { at: 15, name: 'Buddy' },
+  { at: 15, name: 'Pal' },
   { at: 35, name: 'Champ' },
   { at: 70, name: 'Legend' },
 ] as const;
