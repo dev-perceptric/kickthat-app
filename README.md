@@ -74,7 +74,7 @@ Without the key, a development build unlocks Plus for testing, and a release bui
 2. Create the App Group `group.app.kickthat` in the Apple Developer portal. The app and all four extensions use it.
 3. Ask Apple for the **Family Controls (Distribution)** entitlement for the app and the three blocker extensions (the widget doesn't need it) at developer.apple.com/contact/request/family-controls-distribution. Development builds work without it; TestFlight and the App Store do not. Approval can take weeks, so ask first.
 4. Answer Apple's encryption question again in App Store Connect. The journal uses SQLCipher (AES), so check that `ITSAppUsesNonExemptEncryption` in `app.json` is still right.
-5. Test on a device: the pass window trick in `targets/_shared/KickThatShared.swift` (`grantPass`) starts the schedule in the past to get around Apple's 15-minute minimum. It is marked "check on device".
+5. Test on a device: the pass window trick in `modules/screen-time/shared/KickThatShared.swift` (`grantPass`) starts the schedule in the past to get around Apple's 15-minute minimum. It is marked "check on device".
 
 ## How the blocker works
 
@@ -84,7 +84,7 @@ Without the key, a development build unlocks Plus for testing, and a release bui
   - `shield-action`: the buttons. "Breathe to open" opens the pause screen directly on iOS 26.5 and later. Older versions send a notification that opens it.
   - `activity-monitor`: wakes at the edges of block hours, when a pass or a focus session ends, and when the daily limit is reached.
 - The order is fixed in `shouldShield()`: a focus session beats everything, then an open pass, then the daily limit and block hours.
-- The app and the blocker extensions share `targets/_shared/KickThatShared.swift` (linked into each folder). Every piece calls `reconcile()`, which works out the wanted state and applies it, because Apple's callbacks can be late. The app also calls it each time it opens.
+- The app and the blocker extensions share `modules/screen-time/shared/KickThatShared.swift` (linked into each folder). Every piece calls `reconcile()`, which works out the wanted state and applies it, because Apple's callbacks can be late. The app also calls it each time it opens.
 - iPhone can only block a whole app, so "Reels only" is not possible. The copy says so.
 
 ## How the journal stays private

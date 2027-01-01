@@ -1,1 +1,1 @@
-../../../targets/_shared/KickThatShared.swift
+../shared/KickThatShared.swift

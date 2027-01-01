@@ -1,1 +1,1 @@
-../../../targets/_shared/WidgetData.swift
+../shared/WidgetData.swift

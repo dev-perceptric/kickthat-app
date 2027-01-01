@@ -1,1 +1,1 @@
-../_shared/WidgetData.swift
+../../modules/screen-time/shared/WidgetData.swift

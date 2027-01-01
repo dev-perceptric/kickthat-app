@@ -1,1 +1,1 @@
-../_shared/KickThatShared.swift
+../../modules/screen-time/shared/KickThatShared.swift
