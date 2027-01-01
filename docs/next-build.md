@@ -1,6 +1,6 @@
 # Next build: the daily-use batch
 
-Date: Jan 1, 2027. Status: steps 1 to 7 are written on the branch `claude/v1-safety-cutback-widgets`. The blocker parts (steps 6 and 7) still need a real iPhone.
+Date: Jan 1, 2027. Status: steps 1 to 7 are written on the branch `claude/v1-safety-cutback-widgets`. The iOS simulator build passes on Expo, so all the Swift compiles. It hasn't run on an iPhone yet, and the blocker parts (steps 6 and 7) need one.
 
 **What changed while building:**
 - Screen-free evenings uses one tap, because the app can't see whether someone kept to their block hours.
@@ -8,6 +8,9 @@ Date: Jan 1, 2027. Status: steps 1 to 7 are written on the branch `claude/v1-saf
 - Dry month only shows for people who track alcohol.
 - On the web preview, journal entries stay in memory and are never saved.
 - When the daily limit is reached, changing it starts the next day.
+- A step-down week that depends on an unlogged yesterday waits one more day, so people can still log it.
+- Deleting all data during a focus session clears everything except the block, which still ends on time.
+- RevenueCat stays on version 11, because version 12 dropped CocoaPods and Expo's support for its replacement is a preview.
 
 **Goal:** give people a reason to open KickThat every day, using only the phone. No accounts, no server, no running cost.
 
