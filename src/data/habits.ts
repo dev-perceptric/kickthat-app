@@ -19,6 +19,19 @@ export type QuizOption = {
 
 export type QuizQuestion = { id: string; text: string; options: QuizOption[]; note?: string };
 
+/** How a cut-back habit is counted. */
+export type Unit = {
+  one: string;
+  many: string;
+  /** Limits move by this much. */
+  step: number;
+  /** The limit we start the picker at. */
+  start: number;
+  most: number;
+  /** One-tap amounts for the log. */
+  quick: { label: string; amount: number }[];
+};
+
 export type HabitDef = {
   id: HabitId;
   label: string;
@@ -30,6 +43,8 @@ export type HabitDef = {
   /** Word for a clean day on the counter. */
   dayWord: string;
   quiz: QuizQuestion[];
+  /** Missing when the only goal is to quit. */
+  unit?: Unit;
 };
 
 const spend = (id: string, text: string): QuizQuestion => ({
@@ -52,6 +67,17 @@ const timeSpent = (id: string, text: string): QuizQuestion => ({
     { label: '30 to 60 minutes', points: 1, minutesPerDay: 45 },
     { label: '1 to 2 hours', points: 2, minutesPerDay: 90 },
     { label: 'More than 2 hours', points: 3, minutesPerDay: 150 },
+  ],
+});
+
+/** A yes means stopping suddenly could be dangerous, so a doctor comes first. Questions follow docs/research/alcohol.md, 3.2. */
+const withdrawal = (id: string, text: string, note?: string): QuizQuestion => ({
+  id,
+  text,
+  note,
+  options: [
+    { label: 'Yes', points: 3, flag: 'alcoholWithdrawal' },
+    { label: 'No', points: 0 },
   ],
 });
 
@@ -109,6 +135,7 @@ export const HABITS: Record<HabitId, HabitDef> = {
   },
   weed: {
     id: 'weed',
+    unit: { one: 'session', many: 'sessions', step: 1, start: 1, most: 10, quick: [{ label: '1 session', amount: 1 }] },
     label: 'Weed',
     pledge: "Today I won't smoke weed.",
     icon: 'leaf',
@@ -159,6 +186,21 @@ export const HABITS: Record<HabitId, HabitDef> = {
   },
   alcohol: {
     id: 'alcohol',
+    unit: {
+      one: 'drink',
+      many: 'drinks',
+      step: 1,
+      start: 2,
+      most: 15,
+      // US standard drinks: 14 g of alcohol.
+      quick: [
+        { label: 'Beer, 12 oz', amount: 1 },
+        { label: 'Pint, 16 oz', amount: 1.3 },
+        { label: 'Wine, 5 oz', amount: 1 },
+        { label: 'Shot, 1.5 oz', amount: 1 },
+        { label: 'Strong cocktail', amount: 2 },
+      ],
+    },
     label: 'Alcohol',
     pledge: "Today I won't drink.",
     icon: 'wineglass',
@@ -198,27 +240,21 @@ export const HABITS: Record<HabitId, HabitDef> = {
           { label: 'Daily or almost daily', points: 4 },
         ],
       },
-      {
-        id: 'shakes',
-        text: 'When you stop drinking, do you get shaky, sweaty or sick, or drink in the morning to feel better?',
-        options: [
-          { label: 'Yes', points: 3, flag: 'alcoholWithdrawal' },
-          { label: 'No', points: 0 },
-        ],
-      },
-      {
-        id: 'seizure',
-        text: 'Have you ever had a seizure or the DTs after stopping?',
-        options: [
-          { label: 'Yes', points: 3, flag: 'alcoholWithdrawal' },
-          { label: 'No', points: 0 },
-        ],
-      },
+      withdrawal('shakes', 'When you go several hours without a drink, do you get shaky, sweaty, sick, anxious or a racing heart?'),
+      withdrawal('morning', 'Do you ever drink in the morning to steady yourself?'),
+      withdrawal('seizure', 'Have you ever had a seizure, seen things that were not there, or had the DTs after stopping or cutting down?'),
+      withdrawal('heavy', 'Do you have 8 or more drinks on most days?'),
+      withdrawal(
+        'health',
+        'Do any of these fit you?',
+        'You take sleeping pills, benzodiazepines or opioids, you are pregnant, or you have a liver, heart or seizure condition.',
+      ),
       spend('spend', 'How much do you spend on drinks in a week?'),
     ],
   },
   nicotine: {
     id: 'nicotine',
+    unit: { one: 'time', many: 'times', step: 1, start: 10, most: 40, quick: [{ label: '1 time', amount: 1 }, { label: '5 times', amount: 5 }] },
     label: 'Vaping or smoking',
     pledge: "Today I won't vape or smoke.",
     icon: 'smoke',
@@ -261,6 +297,18 @@ export const HABITS: Record<HabitId, HabitDef> = {
   },
   scrolling: {
     id: 'scrolling',
+    unit: {
+      one: 'minute',
+      many: 'minutes',
+      step: 15,
+      start: 60,
+      most: 300,
+      quick: [
+        { label: '15 minutes', amount: 15 },
+        { label: '30 minutes', amount: 30 },
+        { label: '1 hour', amount: 60 },
+      ],
+    },
     label: 'Doomscrolling',
     pledge: "Today I won't scroll my day away.",
     icon: 'phone',
@@ -301,6 +349,7 @@ export const HABITS: Record<HabitId, HabitDef> = {
   },
   custom: {
     id: 'custom',
+    unit: { one: 'time', many: 'times', step: 1, start: 1, most: 20, quick: [{ label: '1 time', amount: 1 }] },
     label: 'Something else',
     pledge: "Today I'll keep my promise to myself.",
     icon: 'sparkle',

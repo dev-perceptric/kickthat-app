@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, TextInput, View } from 'react-native';
 
@@ -18,6 +18,7 @@ const TICK_MS = 1000;
  * Opened from the block screen's notification, or from the Block tab as a preview.
  */
 export default function Pause() {
+  const preview = useLocalSearchParams<{ preview?: string }>().preview === '1';
   const passMinutes = useApp((s) => s.blocker.passMinutes);
   const { focus, winsToday } = useProgress();
   const [left, setLeft] = useState(() => screenTime.waitSeconds(screenTime.stats().passesToday));
@@ -30,12 +31,12 @@ export default function Pause() {
   }, [left]);
 
   const notNow = () => {
-    screenTime.countBackedOut();
+    if (!preview) screenTime.countBackedOut();
     router.back();
   };
 
   const open = () => {
-    screenTime.grantPass(passMinutes);
+    if (!preview) screenTime.grantPass(passMinutes);
     router.back();
   };
 

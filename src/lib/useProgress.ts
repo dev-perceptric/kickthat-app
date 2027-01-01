@@ -1,15 +1,22 @@
 import { useMemo } from 'react';
 
 import { HABITS, type HabitId } from '@/data/habits';
-import { addDays, toKey, todayKey, weekOf, type DayKey } from '@/lib/dates';
-import { habitStats, petStage, type HabitStats, type PetStage } from '@/lib/progress';
+import { dayTotals, isOver, planOn, weekSummary, type WeekSummary } from '@/lib/cutback';
+import { addDays, toKey, weekOf, type DayKey } from '@/lib/dates';
+import { petStage, statsFor, type HabitStats, type PetStage } from '@/lib/progress';
+import { useNow } from '@/lib/useNow';
 import { useApp, type Tracked } from '@/store/app';
 
-export type HabitView = Tracked & HabitStats & { label: string; dayWord: string };
+export type HabitView = Tracked & HabitStats & { label: string; dayWord: string; usedToday: number; week: WeekSummary };
 
 export type DayMark = 'done' | 'today' | 'slip' | 'future' | 'missed';
 
 const SLEEPY_DAYS = 1;
+
+const dayWordFor = (habit: Tracked, today: DayKey): string => {
+  if (habit.goal === 'quit') return HABITS[habit.id].dayWord;
+  return planOn(habit.plans, today) ? 'days on plan' : 'days tracked';
+};
 
 /** Everything the Today and Progress tabs count, worked out from the stored logs. */
 export const useProgress = () => {
@@ -19,18 +26,34 @@ export const useProgress = () => {
   const doneDays = useApp((s) => s.doneDays);
   const urges = useApp((s) => s.urges);
   const slips = useApp((s) => s.slips);
+  const uses = useApp((s) => s.uses);
+  const now = useNow();
 
   return useMemo(() => {
-    const today = todayKey();
+    const today = toKey(new Date(now));
     const views: HabitView[] = habits.map((habit) => {
-      const def = HABITS[habit.id];
-      return { ...habit, ...habitStats(habit), label: habit.name || def.label, dayWord: def.dayWord };
+      const totals = dayTotals(uses, habit.id);
+      return {
+        ...habit,
+        ...statsFor(habit, uses, new Date(now)),
+        label: habit.name || HABITS[habit.id].label,
+        dayWord: dayWordFor(habit, today),
+        usedToday: totals.get(today) ?? 0,
+        week: weekSummary(habit.plans, totals, habit.startedAt, today),
+      };
     });
     const focus = views.find((view) => view.id === focusId) ?? views[0];
     const wins = urges.filter((urge) => urge.outcome === 'won').length;
     const pet: PetStage = petStage(pledgedDays.length + doneDays.length + wins);
     const localDay = (iso: string): DayKey => toKey(new Date(iso));
     const slipDays = new Set(slips.map((slip) => localDay(slip.at)));
+    const overDays = habits
+      .filter((habit) => habit.goal === 'cutback')
+      .flatMap((habit) => {
+        const totals = dayTotals(uses, habit.id);
+        return [...totals.keys()].filter((day) => isOver(habit.plans, totals, day));
+      });
+    overDays.forEach((day) => slipDays.add(day));
     const done = new Set(doneDays);
     const lastSlip = slips[0] ? localDay(slips[0].at) : undefined;
     const sleepy = lastSlip !== undefined && lastSlip >= addDays(today, -SLEEPY_DAYS);
@@ -56,5 +79,5 @@ export const useProgress = () => {
       mark,
       byId: (id: HabitId) => views.find((view) => view.id === id),
     };
-  }, [habits, focusId, pledgedDays, doneDays, urges, slips]);
+  }, [habits, focusId, pledgedDays, doneDays, urges, slips, uses, now]);
 };

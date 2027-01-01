@@ -80,3 +80,20 @@ describe('petStage', () => {
     assert.equal(petStage(500).name, 'Legend');
   });
 });
+
+describe('alcohol safety', () => {
+  const questions = HABITS.alcohol.quiz.map((question) => ({ habitId: 'alcohol', question }));
+
+  it('flags a yes to any of the five warning questions', () => {
+    for (const id of ['shakes', 'morning', 'seizure', 'heavy', 'health']) {
+      assert.deepEqual(safetyFlags(questions, { [quizKey('alcohol', id)]: 0 }), ['alcoholWithdrawal'], id);
+      assert.deepEqual(safetyFlags(questions, { [quizKey('alcohol', id)]: 1 }), [], id);
+    }
+  });
+
+  it('flags an AUDIT-C of 11 or more, and not 10', () => {
+    const audit = (a: number, b: number, c: number) => ({ [quizKey('alcohol', 'auditc1')]: a, [quizKey('alcohol', 'auditc2')]: b, [quizKey('alcohol', 'auditc3')]: c });
+    assert.deepEqual(safetyFlags(questions, audit(4, 4, 3)), ['alcoholWithdrawal']);
+    assert.deepEqual(safetyFlags(questions, audit(4, 3, 3)), []);
+  });
+});

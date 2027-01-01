@@ -1,6 +1,7 @@
 /* Pure counting rules. No imports with the @ alias, so node tests can load this file. */
 import type { HabitDef, QuizQuestion, SafetyFlag } from '../data/habits';
 import { MILESTONES, PET_LEVELS } from '../data/levels';
+import { cutbackStats, dayTotals, type CutPlan, type Use } from './cutback';
 
 const MS_PER_DAY = 86_400_000;
 const DAYS_PER_WEEK = 7;
@@ -36,6 +37,12 @@ export const habitStats = (habit: RunInput, now: Date = new Date()): HabitStats 
     hoursBack: Math.round((total * habit.minutesPerDay) / MINUTES_PER_HOUR),
   };
 };
+
+type GoalInput = RunInput & { id: string; goal: 'quit' | 'cutback'; plans: CutPlan[] };
+
+/** Stats for either goal. Cutting back shows no money or hours saved, because we can't know them. */
+export const statsFor = (habit: GoalInput, uses: Use[], now: Date = new Date()): HabitStats =>
+  habit.goal === 'cutback' ? { ...cutbackStats(habit, dayTotals(uses, habit.id), now), dollarsSaved: 0, hoursBack: 0 } : habitStats(habit, now);
 
 /** The next milestone above `days`, and how far along the way there you are (0 to 1). */
 export const nextMilestone = (days: number): { target: number; left: number; share: number } => {
@@ -75,14 +82,23 @@ export const habitCosts = (habit: Pick<HabitDef, 'id' | 'quiz'>, answers: Record
     { dollarsPerWeek: 0, minutesPerDay: 0 },
   );
 
-/** Safety flags raised by any answer. */
+const AUDIT_C = ['auditc1', 'auditc2', 'auditc3'] as const;
+/** AUDIT-C of 11 or 12 out of 12 is treated like a withdrawal sign. See docs/research/alcohol.md, 3.2. */
+const AUDIT_C_HIGH = 11;
+
+/** Safety flags raised by any answer, or by a very high AUDIT-C score. */
 export const safetyFlags = (questions: { habitId: string; question: QuizQuestion }[], answers: Record<string, number>): SafetyFlag[] => {
   const flags = questions.flatMap(({ habitId, question }) => {
     const picked = answers[answerKey(habitId, question.id)];
     const flag = picked === undefined ? undefined : question.options[picked]?.flag;
     return flag ? [flag] : [];
   });
-  return [...new Set(flags)];
+  const auditC = questions.reduce((sum, { habitId, question }) => {
+    const picked = answers[answerKey(habitId, question.id)];
+    const counts = habitId === 'alcohol' && (AUDIT_C as readonly string[]).includes(question.id) && picked !== undefined;
+    return counts ? sum + (question.options[picked]?.points ?? 0) : sum;
+  }, 0);
+  return [...new Set<SafetyFlag>(auditC >= AUDIT_C_HIGH ? ['alcoholWithdrawal', ...flags] : flags)];
 };
 
 export const scoreWord = (score: number): string => {

@@ -18,8 +18,12 @@ type Native = {
   takePassRequest: () => number;
   stats: () => { passesToday: number; backedOut: number };
   countBackedOut: () => void;
+  setWidget: (widget: WidgetData) => void;
   clearAll: () => void;
 };
+
+/** What the widgets show. `startedAt` lets a quit counter move on its own; `days` is used when it is 0. */
+export type WidgetData = { startedAt: number; days: number; level: number };
 
 type NativeRules = {
   mode: Blocker['mode'];
@@ -98,6 +102,8 @@ export const screenTime = {
 
   /** Seconds to breathe before the next pass. */
   waitSeconds: (passesToday: number): number => WAITS[Math.min(passesToday, WAITS.length - 1)] ?? WAITS[0],
+
+  setWidget: (widget: WidgetData): void => native?.setWidget(widget),
 
   clearAll: (): void => native?.clearAll(),
 };

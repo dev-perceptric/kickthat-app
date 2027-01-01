@@ -4,12 +4,15 @@ import { useFonts } from 'expo-font';
 import { router, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState as RNAppState, Platform, StyleSheet, View } from 'react-native';
+import { FullWindowOverlay } from 'react-native-screens';
 
 import { Button } from '@/components/Button';
 import { Pet } from '@/components/Pet';
 import { T } from '@/components/T';
+import { useWidgetSync } from '@/lib/useWidgetSync';
+import { startPurchases } from '@/services/purchases';
 import { screenTime } from '@/services/screenTime';
 import { getState, useApp } from '@/store/app';
 import { colors, fontFiles, space, stackHeader } from '@/theme';
@@ -25,33 +28,57 @@ const onActive = (): void => {
   if (getState().onboarded && screenTime.takePassRequest()) router.push('/pause');
 };
 
-/** Face ID gate, when turned on in Me. */
-function useUnlocked(): [boolean, () => void] {
-  const faceId = useApp((s) => s.privacy.faceId);
-  const [unlocked, setUnlocked] = useState(!faceId || Platform.OS === 'web');
-  const unlock = () => {
-    LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock KickThat' }).then((result) => result.success && setUnlocked(true));
-  };
-  useEffect(() => {
-    // Ask once on open; the button asks again.
-    if (faceId && Platform.OS !== 'web') {
-      LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock KickThat' }).then((result) => result.success && setUnlocked(true));
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+/** Covers the app when Face ID lock is on: at launch, and again each time the app goes to the background. */
+function useLock(): { covered: boolean; locked: boolean; unlock: () => void } {
+  const faceId = useApp((s) => s.privacy.faceId) && Platform.OS !== 'web';
+  const [locked, setLocked] = useState(faceId);
+  const [away, setAway] = useState(false);
+  const asking = useRef(false);
+  const wasInBackground = useRef(false);
+
+  const unlock = useCallback(() => {
+    if (asking.current) return;
+    asking.current = true;
+    LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock KickThat' })
+      .then((result) => result.success && setLocked(false), () => undefined)
+      .finally(() => {
+        asking.current = false;
+      });
   }, []);
-  return [unlocked || !faceId, unlock];
+
+  useEffect(() => {
+    if (!faceId) return;
+    if (RNAppState.currentState === 'active' && locked) unlock();
+    const appState = RNAppState.addEventListener('change', (next) => {
+      setAway(next !== 'active');
+      if (next === 'background') {
+        wasInBackground.current = true;
+        setLocked(true);
+      }
+      // The Face ID prompt itself makes the app inactive and active again, so only ask after a real return.
+      if (next === 'active' && wasInBackground.current) {
+        wasInBackground.current = false;
+        unlock();
+      }
+    });
+    return () => appState.remove();
+  }, [faceId, locked, unlock]);
+
+  return { covered: faceId && (locked || away), locked, unlock };
 }
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts(fontFiles);
   const onboarded = useApp((s) => s.onboarded);
-  const [unlocked, unlock] = useUnlocked();
+  const { covered, locked, unlock } = useLock();
+  useWidgetSync();
 
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hideAsync();
   }, [fontsLoaded, fontError]);
 
   useEffect(() => {
+    startPurchases();
     onActive();
     const appState = RNAppState.addEventListener('change', (next) => next === 'active' && onActive());
     const taps = Notifications.addNotificationResponseReceivedListener((response) => {
@@ -66,17 +93,16 @@ export default function RootLayout() {
 
   if (!fontsLoaded && !fontError) return null;
 
-  if (!unlocked) {
-    return (
-      <View style={styles.locked}>
-        <Pet />
-        <T variant="title" center>
-          KickThat is locked
-        </T>
-        <Button label="Unlock" icon="faceId" onPress={unlock} />
-      </View>
-    );
-  }
+  // The cover sits above every screen and sheet, so people come back to where they were.
+  const cover = covered ? (
+    <View style={styles.locked}>
+      <Pet />
+      <T variant="title" center>
+        KickThat is locked
+      </T>
+      {locked ? <Button label="Unlock" icon="faceId" onPress={unlock} /> : null}
+    </View>
+  ) : null;
 
   return (
     <>
@@ -96,13 +122,17 @@ export default function RootLayout() {
           <Stack.Screen name="checkin" options={{ presentation: 'formSheet', sheetAllowedDetents: [SHEET, FULL], sheetGrabberVisible: true }} />
           <Stack.Screen name="why" options={{ presentation: 'formSheet', sheetAllowedDetents: [SHEET, FULL], sheetGrabberVisible: true }} />
           <Stack.Screen name="habits" options={{ headerShown: true, title: 'Habits' }} />
+          <Stack.Screen name="goal/[id]" options={{ headerShown: true, title: '' }} />
+          <Stack.Screen name="add/[id]" />
+          <Stack.Screen name="log" options={{ presentation: 'modal' }} />
           <Stack.Screen name="crisis" options={{ presentation: 'modal' }} />
         </Stack.Protected>
       </Stack>
+      {Platform.OS === 'ios' ? cover && <FullWindowOverlay>{cover}</FullWindowOverlay> : cover}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  locked: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: space.xl, padding: space.xl, backgroundColor: colors.white },
+  locked: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center', gap: space.xl, padding: space.xl, backgroundColor: colors.white },
 });

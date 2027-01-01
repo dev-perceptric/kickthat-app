@@ -4,13 +4,17 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { ProgressBar } from '@/components/Controls';
+import { countWord } from '@/components/GoalEditor';
 import { Icon } from '@/components/Icon';
 import { Pet } from '@/components/Pet';
+import { SafetyCards } from '@/components/SafetyCards';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
 import { HABITS } from '@/data/habits';
 import { FREE_LESSONS, LESSONS } from '@/data/program';
+import { dayTotals, nextStep, planOn } from '@/lib/cutback';
 import { fromKey, greeting } from '@/lib/dates';
+import { alcoholFlag, useNeedsDoctor } from '@/lib/onboarding';
 import { nextMilestone } from '@/lib/progress';
 import { timelineFor } from '@/lib/timeline';
 import { useProgress, type DayMark, type HabitView } from '@/lib/useProgress';
@@ -41,6 +45,7 @@ export default function Today() {
   const lesson = LESSONS[Math.min(lessonsDone.length, LESSONS.length - 1)];
   const lessonLocked = Boolean(lesson && lesson.day > FREE_LESSONS && !plus);
   const evening = new Date().getHours() >= EVENING_HOUR;
+  const cutPledge = focus.week.limit === null ? "Today I'll be honest and log as I go." : "Today I'll stick to my plan and log as I go.";
   const checkedIn = Boolean(checkIns[progress.today]);
 
   return (
@@ -91,9 +96,11 @@ export default function Today() {
         </T>
       </Card>
 
+      {focus.goal === 'cutback' ? <PlanCard habit={focus} /> : null}
+
       <Card tint={progress.pledgedToday ? 'green' : 'white'}>
         <Label>Morning pledge</Label>
-        <T variant="heading">{HABITS[focus.id].pledge}</T>
+        <T variant="heading">{focus.goal === 'quit' ? HABITS[focus.id].pledge : cutPledge}</T>
         {progress.pledgedToday ? (
           <T color={colors.greenInk}>{"Pledged. You've got this."}</T>
         ) : (
@@ -118,7 +125,7 @@ export default function Today() {
         </Pressable>
       ) : null}
 
-      <HabitCard habit={focus} winsToday={progress.winsToday} />
+      {focus.goal === 'quit' ? <HabitCard habit={focus} winsToday={progress.winsToday} /> : null}
 
       {evening ? (
         <Pressable accessibilityRole="button" onPress={() => router.push('/checkin')}>
@@ -138,7 +145,7 @@ export default function Today() {
           router.push('/celebrate');
         }}
       />
-      <Button label="I slipped" kind="ghost" onPress={() => router.push({ pathname: '/slip', params: { habit: focus.id } })} />
+      {focus.goal === 'quit' ? <Button label="I slipped" kind="ghost" onPress={() => router.push({ pathname: '/slip', params: { habit: focus.id } })} /> : null}
     </Screen>
   );
 }
@@ -161,6 +168,50 @@ function HabitChips({ habits, focusId }: { habits: HabitView[]; focusId: string 
         );
       })}
     </View>
+  );
+}
+
+/** Today's use against the plan, with a one-tap way to log. Shows the doctor card first when that is needed. */
+function PlanCard({ habit }: { habit: HabitView }) {
+  const uses = useApp((s) => s.uses);
+  const gated = useNeedsDoctor(habit.id);
+  // After a withdrawal warning, the doctor sets the pace, so the app never suggests a step.
+  const doctorLed = useApp((s) => habit.id === 'alcohol' && alcoholFlag(s.answers));
+  const { today } = useProgress();
+  const unit = HABITS[habit.id].unit;
+  if (!unit) return null;
+  const plan = planOn(habit.plans, today);
+  const waiting = habit.plans.find((item) => item.from > today);
+  const over = plan !== undefined && habit.usedToday > plan.dailyMax;
+  const step = doctorLed ? null : nextStep(habit.plans, dayTotals(uses, habit.id), today, unit.step);
+  const { week } = habit;
+
+  return (
+    <>
+      {gated ? <SafetyCards flags={['alcoholWithdrawal']} /> : null}
+      <Card>
+        <Label>Today</Label>
+        <T variant="heading">{plan ? `${habit.usedToday} of ${countWord(unit, plan.dailyMax)}` : countWord(unit, habit.usedToday)}</T>
+        {plan ? <ProgressBar share={habit.usedToday / plan.dailyMax} color={over ? colors.streak : colors.green} /> : null}
+        {over ? <T color={colors.streakInk}>Over plan today. That happens, and tomorrow is a fresh day.</T> : null}
+        <T variant="small" color={colors.muted}>
+          {week.limit === null ? `This week: ${countWord(unit, week.used)}` : `This week: ${week.used} of ${countWord(unit, week.limit)}`}
+          {week.freeGoal > 0 ? ` · ${week.freeDays} of ${week.freeGoal} days off` : ''}
+        </T>
+        {waiting ? <T variant="small" color={colors.muted}>{`New limit tomorrow: ${countWord(unit, waiting.dailyMax)} a day`}</T> : null}
+        <Button label="Log" icon="plus" kind="secondary" onPress={() => router.push({ pathname: '/log', params: { habit: habit.id } })} />
+      </Card>
+      {!gated && !plan && !waiting ? <Button label="Set a goal" kind="secondary" onPress={() => router.push({ pathname: '/goal/[id]', params: { id: habit.id } })} /> : null}
+      {step ? (
+        <Card tint="green">
+          <T variant="heading" color={colors.greenInk}>
+            A full week on plan
+          </T>
+          <T color={colors.greenInk}>{`Ready for a small step? Try ${countWord(unit, step.dailyMax)} a day with ${step.freeDays} days off a week.`}</T>
+          <Button label="Try it" onPress={() => actions.setGoal(habit.id, 'cutback', step)} />
+        </Card>
+      ) : null}
+    </>
   );
 }
 

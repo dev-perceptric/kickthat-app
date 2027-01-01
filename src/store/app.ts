@@ -3,8 +3,12 @@ import { useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
 import type { HabitId } from '@/data/habits';
+import { dayTotals, withPlan, type CutPlan } from '@/lib/cutback';
 import { todayKey, type DayKey } from '@/lib/dates';
-import { daysBetween } from '@/lib/progress';
+import type { FilterLock } from '@/lib/filterLock';
+import { daysBetween, statsFor } from '@/lib/progress';
+
+export type Goal = 'quit' | 'cutback';
 
 export type Tracked = {
   id: HabitId;
@@ -16,8 +20,13 @@ export type Tracked = {
   minutesPerDay: number;
   /** Name for the "Something else" habit. */
   name?: string;
+  goal: Goal;
+  /** Cut-back limits, oldest first. Empty means track only, with no target. */
+  plans: CutPlan[];
 };
 
+/** One logged use of a cut-back habit, in that habit's unit. */
+export type UseLog = { id: string; at: string; habit: HabitId; amount: number };
 export type UrgeLog = { id: string; at: string; habit: HabitId; outcome: 'won' | 'slip'; trigger?: string; seconds: number };
 export type SlipLog = { id: string; at: string; habit: HabitId; trigger: string; feeling: string; change: string };
 export type CheckIn = { mood: number; craving: number; note: string };
@@ -31,13 +40,15 @@ export type Blocker = {
   mode: BlockMode;
   /** Adult-site filter in Safari and other browsers. */
   adultFilter: boolean;
+  /** Turning the filter off takes a day while this is on. */
+  filterLock: FilterLock;
   /** Block hours, as "HH:MM". */
   schedule: { on: boolean; start: string; end: string };
   /** Minutes a pass stays open. */
   passMinutes: number;
 };
 
-export type Reminders = { pledge: boolean; pledgeTime: string; checkIn: boolean; checkInTime: string };
+export type Reminders = { pledge: boolean; pledgeTime: string; checkIn: boolean; checkInTime: string; notes: boolean };
 
 export type AppState = {
   onboarded: boolean;
@@ -56,13 +67,15 @@ export type AppState = {
   checkIns: Record<DayKey, CheckIn>;
   urges: UrgeLog[];
   slips: SlipLog[];
+  uses: UseLog[];
+  /** They told us a doctor is helping them stop drinking safely. */
+  doctorOk: boolean;
   /** Lesson days finished in the 30-day program. */
   lessonsDone: number[];
   reminders: Reminders;
-  privacy: { faceId: boolean; hideNames: boolean };
+  privacy: { faceId: boolean };
   blocker: Blocker;
   plus: boolean;
-  trialStartedOn: DayKey | null;
 };
 
 const STORAGE_KEY = 'kickthat.state.v1';
@@ -86,19 +99,21 @@ export const initialState: AppState = {
   checkIns: {},
   urges: [],
   slips: [],
+  uses: [],
+  doctorOk: false,
   lessonsDone: [],
-  reminders: { pledge: true, pledgeTime: '08:00', checkIn: true, checkInTime: '21:00' },
-  privacy: { faceId: false, hideNames: true },
+  reminders: { pledge: true, pledgeTime: '08:00', checkIn: true, checkInTime: '21:00', notes: true },
+  privacy: { faceId: false },
   blocker: {
     authorized: false,
     picked: 0,
     mode: 'pause',
     adultFilter: false,
+    filterLock: { on: false, unlockAt: null },
     schedule: { on: false, start: '22:00', end: '07:00' },
     passMinutes: DEFAULT_PASS_MINUTES,
   },
   plus: false,
-  trialStartedOn: null,
 };
 
 type Backend = { read: () => string | null; write: (value: string) => void; clear: () => void };
@@ -124,7 +139,14 @@ const load = (): AppState => {
     const raw = backend.read();
     if (!raw) return initialState;
     const saved = JSON.parse(raw) as Partial<AppState>;
-    return { ...initialState, ...saved, blocker: { ...initialState.blocker, ...saved.blocker } };
+    return {
+      ...initialState,
+      ...saved,
+      // Fields added after the first build get their defaults here.
+      habits: (saved.habits ?? []).map((habit) => ({ ...habit, goal: habit.goal ?? 'quit', plans: habit.plans ?? [] })),
+      reminders: { ...initialState.reminders, ...saved.reminders },
+      blocker: { ...initialState.blocker, ...saved.blocker },
+    };
   } catch {
     return initialState;
   }
@@ -177,7 +199,7 @@ export const actions = {
       const has = s.habits.some((habit) => habit.id === id);
       const habits = has
         ? s.habits.filter((habit) => habit.id !== id)
-        : [...s.habits, { id, startedAt: new Date().toISOString(), pastRuns: [], dollarsPerWeek: 0, minutesPerDay: 0 }];
+        : [...s.habits, { id, startedAt: new Date().toISOString(), pastRuns: [], dollarsPerWeek: 0, minutesPerDay: 0, goal: 'quit' as const, plans: [] }];
       const focus = habits.some((habit) => habit.id === s.focus) ? s.focus : (habits[0]?.id ?? null);
       return { habits, focus };
     }),
@@ -186,6 +208,35 @@ export const actions = {
 
   setHabitCosts: (id: HabitId, costs: { dollarsPerWeek?: number; minutesPerDay?: number }) =>
     setState((s) => ({ habits: updateHabit(s.habits, id, (h) => ({ ...h, ...costs })) })),
+
+  /** Keeps one habit, for the free version. */
+  keepOnly: (id: HabitId) => setState((s) => ({ habits: s.habits.filter((habit) => habit.id === id), focus: id })),
+
+  /**
+   * Sets quit or cut back. Limits are left out when someone only tracks.
+   * Switching goals banks the days so far and starts a new run.
+   */
+  setGoal: (id: HabitId, goal: Goal, limits?: Omit<CutPlan, 'from'>) =>
+    setState((s) => {
+      const totals = dayTotals(s.uses, id);
+      return {
+        habits: updateHabit(s.habits, id, (h) => {
+          const switched = h.goal !== goal;
+          const kept = switched ? [] : h.plans;
+          const plans = goal === 'cutback' && limits ? withPlan(kept, limits, totals, todayKey()) : [];
+          if (!switched) return { ...h, plans };
+          const now = new Date();
+          return { ...h, goal, plans, pastRuns: s.onboarded ? [...h.pastRuns, statsFor(h, s.uses, now).current] : h.pastRuns, startedAt: now.toISOString() };
+        }),
+      };
+    }),
+
+  setDoctorOk: () => setState(() => ({ doctorOk: true })),
+
+  logUse: (habit: HabitId, amount: number, at: Date) =>
+    setState((s) => ({ uses: [{ id: newId(), at: at.toISOString(), habit, amount }, ...s.uses] })),
+
+  removeUse: (id: string) => setState((s) => ({ uses: s.uses.filter((use) => use.id !== id) })),
 
   setFocus: (focus: HabitId) => setState(() => ({ focus })),
 
@@ -235,13 +286,13 @@ export const actions = {
 
   setBlocker: (blocker: Partial<Blocker>) => setState((s) => ({ blocker: { ...s.blocker, ...blocker } })),
 
-  startPlus: () => setState((s) => ({ plus: true, trialStartedOn: s.trialStartedOn ?? todayKey() })),
+  setPlus: (plus: boolean) => setState(() => ({ plus })),
 
-  /** Deletes everything stored on this phone and returns to onboarding. */
+  /** Deletes everything stored on this phone and returns to onboarding. A paid plan belongs to the Apple ID, so Plus stays on. */
   deleteEverything: () => {
     clearTimeout(saveTimer);
     backend.clear();
-    state = initialState;
+    state = { ...initialState, plus: state.plus };
     notify();
   },
 };

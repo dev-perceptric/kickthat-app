@@ -46,7 +46,8 @@ export default function Progress() {
     ...(focus.dollarsSaved > 0 ? [{ value: `$${focus.dollarsSaved}`, label: 'saved', color: colors.greenInk }] : []),
     ...(focus.hoursBack > 0 ? [{ value: String(focus.hoursBack), label: 'hours back', color: colors.blueInk }] : []),
   ];
-  const timeline = timelineFor(focus.id, answers);
+  // The timeline describes stopping, so it stays hidden while cutting back.
+  const timeline = focus.goal === 'quit' ? timelineFor(focus.id, answers) : [];
 
   return (
     <Screen tabs>

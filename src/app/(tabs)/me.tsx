@@ -1,16 +1,17 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import { router } from 'expo-router';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { Row, Toggle } from '@/components/Controls';
 import { Screen } from '@/components/Screen';
+import { Stepper } from '@/components/Stepper';
 import { T } from '@/components/T';
 import { manageSubscription, restorePurchases } from '@/services/purchases';
-import { syncReminders } from '@/services/notifications';
-import { screenTime } from '@/services/screenTime';
-import { actions, getState, useApp, type Reminders } from '@/store/app';
+import { askPermission, clearReminders, syncReminders } from '@/services/notifications';
+import { screenTime, toMinutes } from '@/services/screenTime';
+import { actions, useApp, type Reminders } from '@/store/app';
 import { colors } from '@/theme';
 
 /** Any date works: only the time is shown. */
@@ -21,6 +22,20 @@ const timeLabel = (time: string): string => {
   return new Date(SAMPLE_YEAR, 0, 1, hours, minutes).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 };
 
+const MINUTES_PER_HOUR = 60;
+const TIME_STEP = 30;
+const MINUTES_PER_DAY = 1440;
+const TWO_DIGITS = 2;
+
+const shiftTime = (time: string, minutes: number): string => {
+  const total = (toMinutes(time) + minutes + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  return [Math.floor(total / MINUTES_PER_HOUR), total % MINUTES_PER_HOUR].map((part) => String(part).padStart(TWO_DIGITS, '0')).join(':');
+};
+
+function TimeStepper({ time, onChange }: { time: string; onChange: (time: string) => void }) {
+  return <Stepper label="Time" value={timeLabel(time)} onLess={() => onChange(shiftTime(time, -TIME_STEP))} onMore={() => onChange(shiftTime(time, TIME_STEP))} />;
+}
+
 export default function Me() {
   const name = useApp((s) => s.name);
   const why = useApp((s) => s.why);
@@ -29,9 +44,16 @@ export default function Me() {
   const reminders = useApp((s) => s.reminders);
   const habits = useApp((s) => s.habits);
 
-  const setReminder = (change: Partial<Reminders>) => {
+  const setReminder = async (change: Partial<Reminders>) => {
     actions.setReminders(change);
-    syncReminders(getState().reminders);
+    const turnedOn = Object.values(change).includes(true);
+    if (turnedOn && !(await askPermission())) {
+      Alert.alert('Notifications are off', 'To get reminders, turn on notifications for KickThat in Settings.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ]);
+    }
+    syncReminders();
   };
 
   const setFaceId = async (on: boolean) => {
@@ -41,12 +63,13 @@ export default function Me() {
   };
 
   const deleteAll = () =>
-    Alert.alert('Delete all your data?', 'Your counters, logs and settings will be removed from this phone. This cannot be undone.', [
+    Alert.alert('Delete all your data?', 'Your counters, logs and settings will be removed from this phone. This cannot be undone. It does not cancel a subscription.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
         onPress: () => {
+          clearReminders();
           screenTime.clearAll();
           actions.deleteEverything();
         },
@@ -67,11 +90,16 @@ export default function Me() {
 
       <Label>Reminders</Label>
       <Card>
-        <Row label={`Morning pledge · ${timeLabel(reminders.pledgeTime)}`}>
+        <Row label="Morning pledge">
           <Toggle label="Morning pledge reminder" on={reminders.pledge} onChange={(pledge) => setReminder({ pledge })} />
         </Row>
-        <Row label={`Evening check-in · ${timeLabel(reminders.checkInTime)}`}>
+        {reminders.pledge ? <TimeStepper time={reminders.pledgeTime} onChange={(pledgeTime) => setReminder({ pledgeTime })} /> : null}
+        <Row label="Evening check-in">
           <Toggle label="Evening check-in reminder" on={reminders.checkIn} onChange={(checkIn) => setReminder({ checkIn })} />
+        </Row>
+        {reminders.checkIn ? <TimeStepper time={reminders.checkInTime} onChange={(checkInTime) => setReminder({ checkInTime })} /> : null}
+        <Row label="Daily coaching note">
+          <Toggle label="Daily coaching note" on={plus && reminders.notes} onChange={(notes) => (plus ? setReminder({ notes }) : router.push('/paywall'))} />
         </Row>
       </Card>
 
@@ -80,11 +108,8 @@ export default function Me() {
         <Row label="Face ID lock">
           <Toggle label="Face ID lock" on={privacy.faceId} onChange={setFaceId} />
         </Row>
-        <Row label="Hide habit in notifications">
-          <Toggle label="Hide habit in notifications" on={privacy.hideNames} onChange={(hideNames) => actions.setPrivacy({ hideNames })} />
-        </Row>
         <T variant="small" color={colors.muted}>
-          Your answers and logs stay on this phone. No ads. No tracking.
+          Your answers and logs stay on this phone. Notifications and widgets never name your habit. No ads.
         </T>
       </Card>
 

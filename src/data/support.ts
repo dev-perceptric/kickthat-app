@@ -69,10 +69,13 @@ export const CRISIS_LINES: CrisisLine[] = [
 
 export const FIND_A_HELPLINE = 'https://findahelpline.com';
 
+export const EMERGENCY_SIGNS =
+  'Call emergency services now (911 in the US, 999 in the UK, 115 in Vietnam) if someone who stopped or cut down has a seizure, sees or hears things that are not there, is very confused, has a fever or an uneven heartbeat, or keeps vomiting.';
+
 export const SAFETY_CARDS: Record<SafetyFlag, { title: string; body: string }> = {
   alcoholWithdrawal: {
     title: 'Talk to a doctor before you stop',
-    body: 'Stopping alcohol suddenly can be dangerous if your body is used to it. A doctor can help you stop safely. For now, KickThat will help you cut down slowly.',
+    body: 'Stopping alcohol suddenly can be dangerous if your body is used to it. Shaking, sweating, or feeling sick or anxious until you drink are signs of this. A doctor can help you stop safely, sometimes with medicine. Until then, please don\'t stop all at once. You can use KickThat to log what you drink.',
   },
   chs: {
     title: 'Vomiting that hot showers ease',

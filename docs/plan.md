@@ -1,15 +1,15 @@
 # KickThat: full feature plan (v2, deep research)
 
-Date: Dec 18, 2026. Repo `dev-perceptric/kickthat-app` is still empty.
+Date: Dec 18, 2026. Updated Jan 1, 2027: the v1 code is written. What works and what's left is in the [README](../README.md).
 
 KickThat is an iPhone app that helps people quit or cut back on porn, weed, alcohol, vaping/smoking/pouches and doomscrolling. Same warm, calm feel as SayHallelujah. Built on Expo SDK 58 with our own Swift blocker.
 
 The five research files behind this plan (every claim has a source link there):
-- `/tmp/claude-0/s/958481133812/scratchpad/research/porn.md`
-- `/tmp/claude-0/s/958481133812/scratchpad/research/weed-nicotine.md`
-- `/tmp/claude-0/s/958481133812/scratchpad/research/alcohol.md`
-- `/tmp/claude-0/s/958481133812/scratchpad/research/blockers.md`
-- `/tmp/claude-0/s/958481133812/scratchpad/research/growth.md`
+- `docs/research/porn.md`
+- `docs/research/weed-nicotine.md`
+- `docs/research/alcohol.md`
+- `docs/research/blockers.md`
+- `docs/research/growth.md`
 
 Items marked **(my call)** are choices I made that you can change. Items marked **check** are numbers I could not confirm.
 
@@ -33,7 +33,7 @@ Items marked **(my call)** are choices I made that you can change. Items marked 
 | Scrolling | Opal ($10M ARR claimed, 4.72★ 93K), Brick 4.94★ (63K, physical key), ScreenZen (free, 4.86★ 57K), one sec | Opal Pro about $99/yr | Pause screens, focus sessions you can't cancel | Easy to get around, flaky timers |
 
 Gaps nobody fills well:
-1. **One app for several habits.** People often have two or three (porn + scrolling, weed + alcohol). Every leader does one.
+1. **One app for several habits.** People often have two or three (porn + scrolling, weed + alcohol). Most leaders by habit focus on one. I Am Sober tracks many, without a blocker or a cut-back track.
 2. **Vietnamese.** I Am Sober has only 153 ratings in Vietnam. No local quit app has Vietnamese units, beer culture (nhậu, bia hơi) or Tết plans.
 3. **Honest billing and privacy.** The top complaints in every category.
 
@@ -338,12 +338,12 @@ Built as our own Swift Expo module on Apple's Screen Time API. We are skipping `
 - All habits
 - The program and coaching notes
 - The full blocker: schedules, limits, focus sessions, filter lock
-- Insights, journal, pet quests, widgets, AI coach
+- Insights, journal, pet quests, AI coach (widgets are free)
 
 **Prices (test with RevenueCat or Superwall from day 1):**
 | Plan | Price | Notes |
 |---|---|---|
-| Yearly | $49.99 with a 3-day trial (shown as about $0.96 a week) | Pre-selected. Also test a 7-day trial |
+| Yearly | $49.99 with a 7-day trial (shown as about $0.96 a week) | Pre-selected. 7 days, because 5–9 day trials convert better |
 | Monthly | $12.99, no trial | |
 | Lifetime | $99.99 | Upsell after purchase, only after restore is proven solid |
 | Exit offer | 40–50% off yearly, once | No fake timer |
@@ -410,16 +410,17 @@ Built as our own Swift Expo module on Apple's Screen Time API. We are skipping `
 - 30-day program, coaching notes
 - Me: privacy controls, reminders, crisis lines, restore and cancel
 - Widgets: Home (pet + days), Lock (days + Urge)
+- Cut-back goals: daily limit, days off, a log, and a weekly summary (moved up from v1.1)
+- Filter lock with a 24-hour wait (moved up from v1.1)
 
 **v1.1 (4–6 weeks after)**
 - 90-day program
 - AI coach
 - Insights charts and "set block hours from my risky times"
 - Journal and dream journal
-- Alcohol drink log and weekly plan
 - Nicotine taper
 - Daily limits and focus sessions with no early cancel
-- Filter lock and ally code
+- Ally code for the filter lock
 - Share cards
 - Vietnamese language
 - Tết challenge

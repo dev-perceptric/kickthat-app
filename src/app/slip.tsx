@@ -18,9 +18,11 @@ const INPUT_HEIGHT = 80;
 /** Log a slip with no shame words. Only the current streak resets. */
 export default function Slip() {
   const params = useLocalSearchParams<{ habit?: string }>();
-  const habits = useApp((s) => s.habits);
+  const tracked = useApp((s) => s.habits);
+  // Cut-back habits use the log instead.
+  const habits = tracked.filter((item) => item.goal === 'quit');
   const progress = useProgress();
-  const fallback = progress.focus?.id ?? habits[0]?.id;
+  const fallback = habits.find((item) => item.id === progress.focus?.id)?.id ?? habits[0]?.id;
   const [habit, setHabit] = useState<HabitId | undefined>(habits.some((h) => h.id === params.habit) ? (params.habit as HabitId) : fallback);
   const [trigger, setTrigger] = useState('');
   const [feeling, setFeeling] = useState('');

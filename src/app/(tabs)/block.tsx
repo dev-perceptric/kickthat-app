@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Linking, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
@@ -7,7 +8,10 @@ import { Row, Toggle } from '@/components/Controls';
 import { Option } from '@/components/Option';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
+import { canTurnOff, startUnlock, type FilterLock } from '@/lib/filterLock';
+import { useNow } from '@/lib/useNow';
 import { useProgress } from '@/lib/useProgress';
+import { askPermission, hasPermission } from '@/services/notifications';
 import { screenTime } from '@/services/screenTime';
 import { actions, useApp, type Blocker } from '@/store/app';
 import { colors, space } from '@/theme';
@@ -63,6 +67,27 @@ export default function Block() {
     );
   }
 
+  const lock = blocker.filterLock;
+
+  const setFilter = (adultFilter: boolean) => {
+    if (adultFilter || canTurnOff(lock, new Date())) {
+      update({ adultFilter, filterLock: { ...lock, unlockAt: null } });
+      return;
+    }
+    if (lock.unlockAt) return;
+    Alert.alert('The filter is locked', 'You asked us to make this slow on purpose. If you still want it off in 24 hours, you can turn it off then.', [
+      { text: 'Keep it on', style: 'cancel' },
+      { text: 'Start the 24 hours', onPress: () => update({ filterLock: { on: true, unlockAt: startUnlock(new Date()) } }) },
+    ]);
+  };
+
+  /** Locking is Plus. Unlocking always follows the same 24-hour wait, with or without Plus. */
+  const setLock = (on: boolean) => {
+    if (on) plusOnly({ filterLock: { on: true, unlockAt: null } });
+    else if (canTurnOff(lock, new Date())) update({ filterLock: { on: false, unlockAt: null } });
+    else setFilter(false);
+  };
+
   const pick = async () => {
     const count = await screenTime.pickApps();
     if (count !== null) update({ picked: count });
@@ -81,6 +106,8 @@ export default function Block() {
           iPhone can block a whole app, not only Reels. Apple keeps your picks private, even from us.
         </T>
       </Card>
+
+      {blocker.mode === 'pause' ? <NotificationCheck /> : null}
 
       <View style={styles.list}>
         <Label>When you open one</Label>
@@ -117,11 +144,19 @@ export default function Block() {
 
       <Card>
         <Row label="Adult site filter">
-          <Toggle label="Adult site filter" on={blocker.adultFilter} onChange={(adultFilter) => update({ adultFilter })} />
+          <Toggle label="Adult site filter" on={blocker.adultFilter} onChange={setFilter} />
         </Row>
         <T variant="small" color={colors.muted}>
           {"Apple's filter for Safari and other browsers. It also turns off private browsing."}
         </T>
+        {blocker.adultFilter ? (
+          <>
+            <Row label="Lock the filter">
+              <Toggle label="Lock the filter" on={lock.on} onChange={setLock} />
+            </Row>
+            <LockNote lock={lock} onKeep={() => update({ filterLock: { on: true, unlockAt: null } })} />
+          </>
+        ) : null}
       </Card>
 
       <Card tint="green">
@@ -130,11 +165,57 @@ export default function Block() {
         <T color={colors.greenInk}>{`${stats.passesToday} passes taken`}</T>
       </Card>
 
-      <Button label="Preview the pause screen" kind="secondary" onPress={() => router.push('/pause')} />
+      <Button label="Preview the pause screen" kind="secondary" onPress={() => router.push({ pathname: '/pause', params: { preview: '1' } })} />
       <T variant="tiny" color={colors.muted}>
         You can always remove Screen Time access in Settings.
       </T>
     </Screen>
+  );
+}
+
+/** On iOS before 26.5, "Breathe to open" works through a notification, so it needs permission. */
+function NotificationCheck() {
+  const now = useNow();
+  const [allowed, setAllowed] = useState(true);
+  useEffect(() => {
+    hasPermission().then(setAllowed, () => undefined);
+  }, [now]);
+  if (allowed) return null;
+  return (
+    <Card tint="gold">
+      <T variant="heading">Turn on notifications</T>
+      <T>{'On some iPhones, "Breathe to open" sends a notification that opens the pause screen. Without it, the button may seem to do nothing.'}</T>
+      <Button
+        label="Turn on"
+        kind="secondary"
+        onPress={async () => {
+          const ok = await askPermission();
+          setAllowed(ok);
+          if (!ok) Linking.openSettings();
+        }}
+      />
+    </Card>
+  );
+}
+
+function LockNote({ lock, onKeep }: { lock: FilterLock; onKeep: () => void }) {
+  const now = useNow();
+  if (!lock.on || !lock.unlockAt) {
+    return (
+      <T variant="small" color={colors.muted}>
+        {lock.on ? 'Locked. Turning the filter off takes 24 hours.' : 'Adds a 24-hour wait before the filter can be turned off, so a hard moment has time to pass.'}
+      </T>
+    );
+  }
+  const open = canTurnOff(lock, new Date(now));
+  const when = new Date(lock.unlockAt).toLocaleString('en-US', { weekday: 'long', hour: 'numeric', minute: '2-digit' });
+  return (
+    <>
+      <T variant="small" color={colors.muted}>
+        {open ? 'The wait is over. You can turn the filter off now, or keep it locked.' : `You can turn it off ${when}. Changed your mind?`}
+      </T>
+      <Button label="Keep it locked" kind="secondary" onPress={onKeep} />
+    </>
   );
 }
 

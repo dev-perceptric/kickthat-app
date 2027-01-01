@@ -28,6 +28,7 @@ const ICONS = {
   book: { ios: 'book.fill', other: 'menu_book' },
   person: { ios: 'person.crop.circle.fill', other: 'account_circle' },
   plus: { ios: 'plus', other: 'add' },
+  minus: { ios: 'minus', other: 'remove' },
   timer: { ios: 'timer', other: 'timer' },
   call: { ios: 'phone.fill', other: 'call' },
   hand: { ios: 'hand.raised.fill', other: 'front_hand' },

@@ -12,7 +12,8 @@ import { Pet } from '@/components/Pet';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
 import { HABITS, type HabitId } from '@/data/habits';
-import { ACTIONS, THOUGHTS } from '@/data/support';
+import { ACTIONS, EMERGENCY_SIGNS, THOUGHTS } from '@/data/support';
+import { useNeedsDoctor } from '@/lib/onboarding';
 import { useProgress } from '@/lib/useProgress';
 import { actions, useApp } from '@/store/app';
 import { colors, size, space } from '@/theme';
@@ -30,6 +31,7 @@ const clock = (seconds: number): string =>
 export default function Urge() {
   const habits = useApp((s) => s.habits);
   const why = useApp((s) => s.why);
+  const slips = useApp((s) => s.slips);
   const progress = useProgress();
   const [habit, setHabit] = useState<HabitId | null>(habits.length === 1 ? (habits[0]?.id ?? null) : null);
   const [phase, setPhase] = useState<Phase>(habit ? 'breathe' : 'pick');
@@ -47,6 +49,11 @@ export default function Urge() {
     if (phase === 'breathe' && left === 0) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   }, [phase, left]);
 
+  const cutting = habits.find((item) => item.id === habit)?.goal === 'cutback';
+  const gated = useNeedsDoctor(habit ?? undefined);
+  /** What they said they'd do next time, from their latest slip. */
+  const ownPlan = slips.find((slip) => slip.habit === habit && slip.change)?.change;
+
   const choose = (id: HabitId) => {
     setHabit(id);
     setLeft(HABITS[id].urgeSeconds);
@@ -62,9 +69,15 @@ export default function Urge() {
   };
 
   const slipped = () => {
+    if (cutting) {
+      router.replace({ pathname: '/log', params: { habit: habit ?? '' } });
+      return;
+    }
     if (habit) actions.logUrge({ habit, outcome: 'slip', seconds: seconds() });
     router.replace({ pathname: '/slip', params: { habit: habit ?? '' } });
   };
+
+  const slipButton = <Button label={cutting ? 'Log it' : 'I slipped'} kind="ghost" onPress={slipped} />;
 
   const close = (
     <Pressable accessibilityRole="button" accessibilityLabel="Close" hitSlop={space.md} onPress={() => router.back()} style={styles.close}>
@@ -92,7 +105,7 @@ export default function Urge() {
         footer={
           <>
             <Button label={left > 0 ? 'Next' : 'The wave passed'} onPress={() => setPhase('think')} />
-            <Button label="I slipped" kind="ghost" onPress={slipped} />
+            {slipButton}
           </>
         }>
         <T variant="title" center>
@@ -102,6 +115,13 @@ export default function Urge() {
         <T variant="big" color={colors.greenInk} center accessibilityLabel={`${left} seconds left`}>
           {clock(left)}
         </T>
+        {gated ? (
+          <Card tint="streak">
+            <T variant="heading">Feeling shaky, sweaty or sick?</T>
+            <T>{"That can be withdrawal, and it needs a doctor today. Please don't try to push through it alone."}</T>
+            <T variant="small">{EMERGENCY_SIGNS}</T>
+          </Card>
+        ) : null}
         {why ? (
           <Card tint="green">
             <Label color={colors.greenInk}>Your why</Label>
@@ -149,10 +169,18 @@ export default function Urge() {
               setLeft(habit ? HABITS[habit].urgeSeconds : 0);
               setPhase('breathe');
             }} />
-            <Button label="I slipped" kind="ghost" onPress={slipped} />
+            {slipButton}
           </>
         }>
         <T variant="title">Do one of these now</T>
+        {ownPlan ? (
+          <Card tint="green">
+            <Label color={colors.greenInk}>Your own plan</Label>
+            <T variant="heading" color={colors.greenInk}>
+              {ownPlan}
+            </T>
+          </Card>
+        ) : null}
         <Card>
           {list.map((item) => (
             <T key={item} variant="option" style={styles.action}>

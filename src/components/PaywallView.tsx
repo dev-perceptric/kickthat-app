@@ -3,8 +3,8 @@ import { StyleSheet, View } from 'react-native';
 
 import { HABITS } from '@/data/habits';
 import { addDays, fromKey, todayKey } from '@/lib/dates';
-import { buy, LINKS, openLink, PLANS, restorePurchases, TRIAL_DAYS, type PlanId } from '@/services/purchases';
-import { useApp } from '@/store/app';
+import { buy, LINKS, openLink, restorePurchases, TRIAL_DAYS, usePlans, type PlanId } from '@/services/purchases';
+import { useApp, type Tracked } from '@/store/app';
 import { colors, radius, size, space } from '@/theme';
 import { Button } from './Button';
 import { Card } from './Card';
@@ -16,11 +16,17 @@ const PLAN_DAYS = 90;
 
 const STEPS = [
   { title: 'Today', text: 'Your full plan, blocker and lessons unlock.', color: colors.green },
-  { title: `Day ${TRIAL_DAYS - 1}`, text: "We remind you before you're charged.", color: colors.streak },
+  { title: `Day ${TRIAL_DAYS - 1}`, text: "We'll remind you if notifications are on.", color: colors.streak },
   { title: `Day ${TRIAL_DAYS}`, text: 'Your year starts. Cancel anytime before.', color: colors.blue },
 ] as const;
 
-const GETS = ['Every habit, not just one', 'The 30-day plan and daily lessons', 'Full blocker: block hours, hard block, adult filter'] as const;
+const GETS = ['Every habit, not just one', 'The 30-day plan and daily lessons', 'Full blocker: block hours, hard block and a filter lock', 'A daily coaching note at your hardest time'] as const;
+
+/** People who only track are waiting for a doctor's advice, so the title makes no promise about quitting or cutting back. */
+const planTitle = (habit: Tracked | undefined, word: string, date: string): string => {
+  if (habit?.goal !== 'cutback') return `your plan to kick ${word} by ${date}`;
+  return habit.plans.length > 0 ? `your plan to cut back on ${word}` : 'your plan, one day at a time';
+};
 
 type Props = { onDone: () => void; freeLabel?: string };
 
@@ -32,20 +38,30 @@ export function PaywallView({ onDone, freeLabel = 'Not now' }: Props) {
   const goal = fromKey(addDays(todayKey(), PLAN_DAYS)).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
   const first = habits[0];
   const habitWord = first ? (first.name || HABITS[first.id].label).toLowerCase() : 'your habit';
-  const chosen = PLANS[plan];
+  const plans = usePlans();
+  const chosen = plans[plan];
+  const [busy, setBusy] = useState(false);
+  const title = planTitle(first, habitWord, goal);
 
   const purchase = async () => {
-    if (await buy(plan)) onDone();
+    setBusy(true);
+    const bought = await buy(plan);
+    setBusy(false);
+    if (bought) onDone();
+  };
+
+  const restore = async () => {
+    if (await restorePurchases()) onDone();
   };
 
   return (
     <Screen
       footer={
         <>
-          <Button label={chosen.trial ? `Start my ${TRIAL_DAYS} free days` : 'Continue'} onPress={purchase} />
+          <Button label={chosen.trial ? `Start my ${TRIAL_DAYS} free days` : 'Continue'} disabled={busy} onPress={purchase} />
           <T variant="tiny" color={colors.muted} center>
             {chosen.trial ? `${TRIAL_DAYS} days free, then ${chosen.price}. ` : `${chosen.price}. `}
-            Cancel anytime in Settings.
+            Renews until you cancel. Cancel anytime in Settings.
           </T>
           <Button label={freeLabel} kind="ghost" onPress={onDone} />
         </>
@@ -53,13 +69,13 @@ export function PaywallView({ onDone, freeLabel = 'Not now' }: Props) {
       <T variant="label" color={colors.greenInk}>
         KickThat Plus
       </T>
-      <T variant="title">{name.trim() ? `${name.trim()}, your plan to kick ${habitWord} by ${goal}` : `Your plan to kick ${habitWord} by ${goal}`}</T>
+      <T variant="title">{name.trim() ? `${name.trim()}, ${title}` : `Y${title.slice(1)}`}</T>
       <View style={styles.list}>
         {GETS.map((get) => (
           <T key={get}>{`✓  ${get}`}</T>
         ))}
       </View>
-      {plan === 'yearly' ? (
+      {chosen.trial ? (
         <Card>
           {STEPS.map((step) => (
             <View key={step.title} style={styles.step}>
@@ -75,12 +91,12 @@ export function PaywallView({ onDone, freeLabel = 'Not now' }: Props) {
         </Card>
       ) : null}
       <View style={styles.list}>
-        {(Object.keys(PLANS) as PlanId[]).map((id) => (
-          <Option key={id} label={`${PLANS[id].title} · ${PLANS[id].price}`} detail={PLANS[id].detail} picked={plan === id} onPress={() => setPlan(id)} />
+        {(Object.keys(plans) as PlanId[]).map((id) => (
+          <Option key={id} label={`${plans[id].title} · ${plans[id].price}`} detail={plans[id].trial ? `${TRIAL_DAYS} days free. ${plans[id].detail}` : plans[id].detail} picked={plan === id} onPress={() => setPlan(id)} />
         ))}
       </View>
       <View style={styles.links}>
-        <Button label="Restore" kind="ghost" onPress={restorePurchases} />
+        <Button label="Restore" kind="ghost" onPress={restore} />
         <Button label="Terms" kind="ghost" onPress={() => openLink(LINKS.terms)} />
         <Button label="Privacy" kind="ghost" onPress={() => openLink(LINKS.privacy)} />
       </View>

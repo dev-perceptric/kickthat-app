@@ -6,12 +6,11 @@ import { Step } from '@/components/Step';
 import { T } from '@/components/T';
 import { goNext, progressAt } from '@/lib/onboarding';
 import { askPermission, syncReminders } from '@/services/notifications';
-import { getState } from '@/store/app';
 import { colors, space } from '@/theme';
 
 export default function Reminders() {
   const allow = async () => {
-    if (await askPermission()) await syncReminders(getState().reminders);
+    if (await askPermission()) await syncReminders();
     goNext('reminders');
   };
 

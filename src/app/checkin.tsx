@@ -18,13 +18,14 @@ const NO_MOOD = -1;
 /** Evening check-in: mood, cravings, on track or not, one line. */
 export default function CheckIn() {
   const saved = useApp((s) => s.checkIns[todayKey()]);
+  const quitting = useApp((s) => s.habits.some((habit) => habit.goal === 'quit'));
   const [mood, setMood] = useState(saved?.mood ?? NO_MOOD);
   const [craving, setCraving] = useState(saved?.craving ?? 0);
   const [note, setNote] = useState(saved?.note ?? '');
 
-  const save = (slipped: boolean) => {
+  const save = (next?: '/slip' | '/log') => {
     actions.saveCheckIn({ mood, craving, note: note.trim() });
-    if (slipped) router.replace('/slip');
+    if (next) router.replace(next);
     else router.back();
   };
 
@@ -32,8 +33,12 @@ export default function CheckIn() {
     <Screen
       footer={
         <>
-          <Button label="I stayed on track" disabled={mood === NO_MOOD} onPress={() => save(false)} />
-          <Button label="I slipped today" kind="ghost" disabled={mood === NO_MOOD} onPress={() => save(true)} />
+          <Button label="I stayed on track" disabled={mood === NO_MOOD} onPress={() => save()} />
+          {quitting ? (
+            <Button label="I slipped today" kind="ghost" disabled={mood === NO_MOOD} onPress={() => save('/slip')} />
+          ) : (
+            <Button label="Log something first" kind="ghost" disabled={mood === NO_MOOD} onPress={() => save('/log')} />
+          )}
         </>
       }>
       <T variant="title">How did today go?</T>
