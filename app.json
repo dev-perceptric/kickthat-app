@@ -2,6 +2,7 @@
   "expo": {
     "name": "KickThat",
     "slug": "kickthat",
+    "owner": "sayhallelujah",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -10,6 +11,7 @@
     "ios": {
       "icon": "./assets/images/icon.png",
       "bundleIdentifier": "app.kickthat",
+      "appleTeamId": "M6RAW57Q8T",
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,

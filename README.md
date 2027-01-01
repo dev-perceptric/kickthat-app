@@ -70,7 +70,7 @@ Without the key, a development build unlocks Plus for testing, and a release bui
 
 ## Before the first iPhone build
 
-1. Add your Apple team ID to `app.json` as `expo.ios.appleTeamId`.
+1. The Apple team ID is set in `app.json`. It's the team SayHallelujah uses.
 2. Create the App Group `group.app.kickthat` in the Apple Developer portal. The app and all four extensions use it.
 3. Ask Apple for the **Family Controls (Distribution)** entitlement for the app and the three blocker extensions (the widget doesn't need it) at developer.apple.com/contact/request/family-controls-distribution. Development builds work without it; TestFlight and the App Store do not. Approval can take weeks, so ask first.
 4. Answer Apple's encryption question again in App Store Connect. The journal uses SQLCipher (AES), so check that `ITSAppUsesNonExemptEncryption` in `app.json` is still right.
