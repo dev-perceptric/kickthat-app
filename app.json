@@ -46,7 +46,12 @@
           "imageWidth": 120
         }
       ],
-      ["expo-sqlite", { "useSQLCipher": true }],
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
       "expo-notifications",
       [
         "expo-local-authentication",
@@ -64,8 +69,26 @@
       ],
       "@bacons/apple-targets",
       "expo-sharing",
-      ["expo-secure-store", { "faceIDPermission": "Lock KickThat so only you can open it." }],
-      ["expo-sensors", { "motionPermission": "Count your steps, so a walk can earn you app minutes." }]
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Lock KickThat so only you can open it."
+        }
+      ],
+      [
+        "expo-sensors",
+        {
+          "motionPermission": "Count your steps, so a walk can earn you app minutes."
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -142,6 +142,21 @@ export default function Today() {
         </Pressable>
       ) : null}
 
+      <Pressable accessibilityRole="button" onPress={() => router.push('/listen')}>
+        <Card>
+          <View style={styles.lessonRow}>
+            <Icon name={evening ? 'moon' : 'leaf'} color={colors.green} />
+            <View style={styles.flex}>
+              <T variant="heading">Listen</T>
+              <T variant="small" color={colors.muted}>
+                {evening ? 'Let your body get heavy and drift off.' : 'Breathe or ride out an urge with a calm voice.'}
+              </T>
+            </View>
+            <Icon name="chevronRight" color={colors.faint} size={size.iconSmall} />
+          </View>
+        </Card>
+      </Pressable>
+
       {focus.goal === 'quit' ? <HabitCard habit={focus} winsToday={progress.winsToday} /> : null}
 
       {evening ? (

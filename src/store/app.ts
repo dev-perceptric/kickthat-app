@@ -85,9 +85,11 @@ export type Online = {
   shareHabit: boolean;
   /** Push alerts from buddies and groups. */
   alerts: boolean;
-  /** Proves this is the same person after moving to a new phone. */
-  moveSecret: string;
-  /** Just restored from a backup, and still has to take over the old phone's account. */
+  /** Proves this is the same person after moving to a new phone. Usually one. More while it's not clear which one counts. */
+  moveSecrets: string[];
+  /** The secret that replaces them, kept from before the server is asked until it answers. */
+  moveNext: string;
+  /** Still has to take over the account from before, after a restore or a lost sign-in. */
   moving: boolean;
   /** Kept here so the Urge screen can ask for help right away. */
   buddies: { id: string; name: string }[];
@@ -184,7 +186,7 @@ export const initialState: AppState = {
   triggerPlans: {},
   focusUntil: null,
   notice: null,
-  online: { on: false, name: '', shareDays: true, shareHabit: false, alerts: true, moveSecret: '', moving: false, buddies: [] },
+  online: { on: false, name: '', shareDays: true, shareHabit: false, alerts: true, moveSecrets: [], moveNext: '', moving: false, buddies: [] },
   backup: { on: false, device: '', savedAt: null, problem: null },
 };
 
@@ -235,6 +237,12 @@ const notify = (): void => listeners.forEach((listener) => listener());
 const scheduleSave = (): void => {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => backend.write(JSON.stringify(state)), SAVE_DELAY_MS);
+};
+
+/** Writes now. For things that must survive even if the app closes in the next moment. */
+export const saveState = (): void => {
+  clearTimeout(saveTimer);
+  backend.write(JSON.stringify(state));
 };
 
 export const getState = (): AppState => state;
@@ -466,8 +474,8 @@ export const actions = {
   /** Their account now belongs to another phone, so buddies and groups stop here. Today tells them why. */
   buddiesMoved: () =>
     setState((s) => ({
-      online: { ...s.online, on: false, moving: false, moveSecret: '', buddies: [] },
-      notice: { title: 'Your buddies moved', text: 'Your buddies and groups are on your other phone now. Your days and journal are still here.' },
+      online: { ...s.online, on: false, moving: false, moveSecrets: [], moveNext: '', buddies: [] },
+      notice: { title: 'Your buddies moved', text: "Your buddies and groups aren't on this phone any more. If you set up another phone, you'll find them there. Your days and journal are still here." },
     })),
 
   setBackup: (backup: Partial<Backup>) => setState((s) => ({ backup: { ...s.backup, ...backup } })),

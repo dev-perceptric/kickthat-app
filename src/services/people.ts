@@ -83,7 +83,7 @@ const changing = async <T = void>(name: string, args: object = {}): Promise<T> =
 export const turnOn = async (shared: Shared, share: { shareDays: boolean; shareHabit: boolean }): Promise<void> => {
   const moveSecret = await randomHex();
   await call('save_me', { ...shared, move_hash: await sha256(moveSecret) });
-  actions.setOnline({ ...share, on: true, name: shared.name, moveSecret, moving: false });
+  actions.setOnline({ ...share, on: true, name: shared.name, moveSecrets: [moveSecret], moveNext: '', moving: false });
   await refreshPeople();
 };
 
@@ -93,7 +93,7 @@ export const sendStatus = (shared: Shared): Promise<void> => call('save_me', sha
 export const turnOff = async (): Promise<void> => {
   await call('delete_me');
   await forgetAccount();
-  actions.setOnline({ on: false, name: '', moveSecret: '', moving: false, buddies: [] });
+  actions.setOnline({ on: false, name: '', moveSecrets: [], moveNext: '', moving: false, buddies: [] });
   set({ people: null, error: null });
 };
 

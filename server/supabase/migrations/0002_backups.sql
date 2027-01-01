@@ -37,6 +37,10 @@ begin
   if char_length(data) > 8000000 then
     raise exception 'too_big';
   end if;
+  -- New backups stop here before they can fill the disk your other apps share. The ones people have keep saving.
+  if holder is null and pg_total_relation_size('public.backups') > 20::bigint * 1024 * 1024 * 1024 then
+    raise exception 'slow_down';
+  end if;
   delete from app_private.backup_saves s where s.user_id = me and s.day < current_date;
   insert into app_private.backup_saves as s (user_id, new_backups, saves)
   values (me, case when holder is null then 1 else 0 end, 1)
@@ -53,7 +57,7 @@ begin
 end;
 $$;
 
--- `take` hands the backup to this phone, once its contents have been opened there.
+-- Looks without changing anything, so people can check they have the right one.
 create function public.load_backup(id text) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 #variable_conflict use_variable
@@ -63,21 +67,27 @@ begin
 end;
 $$;
 
-create function public.take_backup(id text, device text) returns void
+-- Hands the backup to this phone and returns the newest copy in the same step, so the old phone can't save in between.
+create function public.take_backup(id text, device text) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_variable
+declare
+  found_backup jsonb;
 begin
   perform app_private.me();
-  update public.backups b set device = take_backup.device where b.id = take_backup.id;
+  update public.backups b set device = take_backup.device where b.id = take_backup.id
+  returning jsonb_build_object('data', b.data, 'savedAt', b.saved_at) into found_backup;
+  return found_backup;
 end;
 $$;
 
-create function public.delete_backup(id text) returns void
+-- Only the phone that saves it can delete it. An old phone being wiped must not take the new one's backup along.
+create function public.delete_backup(id text, device text) returns void
 language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_variable
 begin
   perform app_private.me();
-  delete from public.backups b where b.id = delete_backup.id;
+  delete from public.backups b where b.id = delete_backup.id and b.device = delete_backup.device;
 end;
 $$;
 

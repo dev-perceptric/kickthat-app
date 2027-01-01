@@ -48,6 +48,8 @@ export default function Slip() {
         </Card>
       ) : null}
 
+      <Button label="Listen first" icon="heart" kind="secondary" onPress={() => router.push({ pathname: '/listen/[id]', params: { id: 'after' } })} />
+
       {habits.length > 1 ? (
         <>
           <Label>Which habit?</Label>

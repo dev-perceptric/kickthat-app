@@ -142,6 +142,7 @@ export default function Urge() {
         <T color={colors.muted} center>
           Urges rise and fall like a wave. This one will pass too.
         </T>
+        <Button label="Let a voice guide me" kind="secondary" onPress={() => router.push({ pathname: '/listen/[id]', params: { id: 'wave' } })} />
       </Screen>
     );
   }

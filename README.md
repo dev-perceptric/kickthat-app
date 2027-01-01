@@ -32,6 +32,10 @@ The full feature plan is in [`docs/plan.md`](docs/plan.md). The daily-use batch 
 - **Daily limit** (Plus): 15 to 180 minutes for the picked apps, then blocked until midnight.
 - **Earn your scroll** (Plus): minutes from lessons, check-ins, walking and more. Urges, slips and days free never earn any.
 
+### Listening
+
+Five guided sessions, 21 minutes in all: riding out an urge, slow breathing, after a slip, morning and sleep. They play offline and with the screen locked, and the words show on screen. The first three are free forever. The words are in `src/data/audioScripts.json`, and `scripts/make-audio.py` records them with Kokoro, a free voice model.
+
 ### With other people (needs the server)
 
 - **Buddies:** up to 3, joined by a code. They see your day count (and your habit's name if you choose), and ready-made notes go both ways. The Urge screen can ask them for help. Someone can also join only to support you, with no habit of their own.
@@ -45,7 +49,7 @@ Focus, the daily limit and earned minutes need a test on a real iPhone before an
 ## Not built yet
 
 - Control Center button.
-- AI coach, faith mode, audio, an Apple Watch app and Vietnamese.
+- AI coach, faith mode, an Apple Watch app and Vietnamese.
 
 ## Run it
 

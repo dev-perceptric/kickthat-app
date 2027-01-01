@@ -119,15 +119,18 @@ export const readJournal = async (): Promise<Entry[] | null> => {
 /** Calls back when an entry changes. */
 export const onJournalChange = subscribe;
 
+const write = (file: SQLiteDatabase, entry: Entry) =>
+  file.runAsync(
+    'INSERT OR REPLACE INTO entries (id, at, kind, text, score, prompt, tags, habit, opensAt, opened) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    [entry.id, entry.at, entry.kind, entry.text, entry.score, entry.prompt, JSON.stringify(entry.tags), entry.habit, entry.opensAt, entry.opened ? 1 : 0],
+  );
+
 /** Saves a new entry, or changes an old one when `id` is set. Throws when it can't be saved. */
 export const saveEntry = async (entry: Omit<Entry, 'id' | 'at' | 'opened'> & Partial<Pick<Entry, 'id' | 'at' | 'opened'>>): Promise<void> => {
   const full: Entry = { ...entry, id: entry.id ?? newId(), at: entry.at ?? new Date().toISOString(), opened: entry.opened ?? false };
   if (Platform.OS !== 'web') {
     if (!db) throw new Error('The journal is not open');
-    await db.runAsync(
-      'INSERT OR REPLACE INTO entries (id, at, kind, text, score, prompt, tags, habit, opensAt, opened) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      [full.id, full.at, full.kind, full.text, full.score, full.prompt, JSON.stringify(full.tags), full.habit, full.opensAt, full.opened ? 1 : 0],
-    );
+    await write(db, full);
   }
   const rest = journal.entries.filter((item) => item.id !== full.id);
   set({ entries: [...rest, full].sort((a, b) => b.at.localeCompare(a.at)) });
@@ -159,4 +162,29 @@ export const deleteJournal = async (): Promise<void> => {
 export const restartJournal = async (): Promise<void> => {
   await deleteJournal();
   load();
+};
+
+/** A locked journal can be replaced too. It can't when this build has no encryption. */
+export const canReplaceJournal = async (): Promise<boolean> => {
+  load();
+  await opening;
+  return journal.status === 'ready' || journal.status === 'locked';
+};
+
+/** Swaps every entry for the ones from a backup, all at once. If it fails partway, a readable journal stays as it was. */
+export const replaceJournal = async (entries: Entry[]): Promise<void> => {
+  await canReplaceJournal();
+  if (journal.status === 'locked') {
+    await restartJournal();
+    await opening;
+  }
+  if (Platform.OS !== 'web') {
+    const file = db;
+    if (!file) throw new Error('The journal is not open');
+    await file.withTransactionAsync(async () => {
+      await file.runAsync('DELETE FROM entries');
+      for (const entry of entries) await write(file, entry);
+    });
+  }
+  set({ entries: [...entries].sort((a, b) => b.at.localeCompare(a.at)) });
 };

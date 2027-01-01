@@ -107,6 +107,9 @@ create table app_private.reports (
   unique (post_id, reporter)
 );
 
+-- Fingerprints of the phones of people who were removed, so turning it off and on again doesn't bring them back.
+create table app_private.banned_phones (token_hash text primary key, banned_at timestamptz not null default now());
+
 create table app_private.moderators (user_id uuid primary key references auth.users (id) on delete cascade);
 
 -- Wrong codes, so nobody can guess their way in.
@@ -122,7 +125,7 @@ declare
 begin
   foreach t in array array[
     'public.people', 'public.push_tokens', 'public.buddies', 'public.pings', 'public.groups', 'public.group_members',
-    'public.group_posts', 'public.cheers', 'public.blocks', 'app_private.reports', 'app_private.moderators', 'app_private.code_tries'
+    'public.group_posts', 'public.cheers', 'public.blocks', 'app_private.reports', 'app_private.moderators', 'app_private.code_tries', 'app_private.banned_phones'
   ]::regclass[] loop
     execute format('alter table %s enable row level security', t);
     execute format('revoke all on %s from public, anon, authenticated', t);
@@ -254,6 +257,9 @@ declare
 begin
   insert into public.push_tokens (token, user_id) values (token, me)
   on conflict on constraint push_tokens_pkey do update set user_id = excluded.user_id, updated_at = now();
+  if exists (select 1 from app_private.banned_phones b where b.token_hash = encode(sha256(convert_to(token, 'UTF8')), 'hex')) then
+    perform app_private.ban(me);
+  end if;
 end;
 $$;
 
@@ -386,6 +392,9 @@ begin
 
   select g.id into found_group from public.groups g where g.code = typed for update;
   if found_group is not null then
+    if exists (select 1 from public.people p where p.user_id = me and p.banned) then
+      raise exception 'not_allowed';
+    end if;
     if not use_code.groups then
       raise exception 'adults_only';
     end if;
@@ -481,10 +490,12 @@ language sql security definer set search_path = '' as $$
   delete from public.group_members m where m.group_id = leave_group.group_id and m.user_id = auth.uid();
 $$;
 
+-- Messages go with the person who wrote them, because they can't come back to delete them.
 -- When the person who runs a group goes, the longest-standing member takes over. The last one out closes it.
 create function app_private.after_member_leaves() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  delete from public.group_posts p where p.group_id = old.group_id and p.user_id = old.user_id;
   if not exists (select 1 from public.group_members m where m.group_id = old.group_id) then
     delete from public.groups g where g.id = old.group_id;
   elsif old.owner and not exists (select 1 from public.group_members m where m.group_id = old.group_id and m.owner) then
@@ -520,7 +531,6 @@ begin
     raise exception 'not_allowed';
   end if;
   perform public.new_group_code(remove_member.group_id);
-  delete from public.group_posts p where p.group_id = remove_member.group_id and p.user_id = remove_member.member;
   delete from public.group_members m where m.group_id = remove_member.group_id and m.user_id = remove_member.member;
 end;
 $$;
@@ -666,7 +676,9 @@ $$;
 -- Moving to a new phone -------------------------------------------------------------------
 
 -- The secret lives inside the person's locked backup. Whoever holds it takes over their buddies and groups.
-create function public.move_here(secret text) returns boolean
+-- The next secret takes its place in the same step, so the old phone can't take it back. The phone keeps both until it
+-- hears back, and can ask again with either one when the reply gets lost.
+create function public.move_here(secret text, next_hash text) returns boolean
 language plpgsql security definer set search_path = '' as $$
 #variable_conflict use_variable
 declare
@@ -677,15 +689,23 @@ begin
     return false;
   end if;
   select * into old from public.people p where p.move_hash = encode(sha256(convert_to(secret, 'UTF8')), 'hex') for update;
-  if old.user_id is null or old.user_id = me then
-    return old.user_id is not null;
+  if old.user_id is null then
+    return false;
+  end if;
+  if old.user_id = me then
+    update public.people p set move_hash = next_hash where p.user_id = me;
+    return true;
   end if;
   -- Anything this phone already has under its new account would clash, so the old account's copy wins.
   delete from public.people p where p.user_id = me;
   delete from public.buddies b where me in (b.a, b.b);
   delete from public.blocks b where me in (b.blocker, b.blocked);
   delete from public.group_members m where m.user_id = me;
-  update public.people set user_id = me where user_id = old.user_id;
+  delete from public.cheers c where c.user_id = me;
+  delete from app_private.reports r where r.reporter = me
+    and exists (select 1 from app_private.reports o where o.reporter = old.user_id and o.post_id = r.post_id);
+  delete from app_private.moderators m where m.user_id = me;
+  update public.people set user_id = me, move_hash = next_hash where user_id = old.user_id;
   update public.buddies set a = me where a = old.user_id;
   update public.buddies set b = me where b = old.user_id;
   update public.pings set sender = me where sender = old.user_id;
@@ -710,8 +730,17 @@ create view app_private.review as
   from app_private.reports r left join public.group_posts p on p.id = r.post_id
   group by r.post_id, r.body order by last_report desc;
 
+-- Takes someone out of every group with their messages, changes those codes, and remembers their phone.
 create function app_private.ban(person uuid) returns void
-language sql security definer set search_path = '' as $$
-  update public.people p set banned = true where p.user_id = person;
-  delete from public.group_posts p where p.user_id = person;
+language plpgsql security definer set search_path = '' as $$
+declare
+  their_groups uuid[] := array(select m.group_id from public.group_members m where m.user_id = ban.person);
+begin
+  update public.people p set banned = true where p.user_id = ban.person;
+  insert into app_private.banned_phones (token_hash)
+    select encode(sha256(convert_to(t.token, 'UTF8')), 'hex') from public.push_tokens t where t.user_id = ban.person
+    on conflict do nothing;
+  delete from public.group_members m where m.user_id = ban.person;
+  update public.groups g set code = app_private.new_code() where g.id = any (their_groups);
+end;
 $$;

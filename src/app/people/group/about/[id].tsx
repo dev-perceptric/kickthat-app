@@ -36,7 +36,7 @@ function Details({ group, me }: { group: Group; me: string }) {
     });
 
   const leave = () =>
-    confirm('Leave this group?', members.length === 1 ? "You're the last one here, so the group and its messages will be deleted." : 'Messages you shared stay until you delete them.', 'Leave', async () => {
+    confirm('Leave this group?', members.length === 1 ? "You're the last one here, so the group and its messages will be deleted." : 'The messages you shared go too.', 'Leave', async () => {
       if (await run(() => leaveGroup(id))) router.dismissTo('/people');
     });
 

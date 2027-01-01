@@ -4,8 +4,8 @@ import { Platform } from 'react-native';
 
 import { BACKUP_VERSION, pickBackup, readBackup, type BackupFile } from '@/lib/backupData';
 import { cleanCode, codeFromBytes, RECOVERY_LENGTH } from '@/lib/codes';
-import { actions, getState, type BackupProblem } from '@/store/app';
-import { deleteJournal, readJournal, saveEntry } from './journal';
+import { actions, getState, saveState, type BackupProblem, type Online } from '@/store/app';
+import { canReplaceJournal, readJournal, replaceJournal } from './journal';
 import { call, OnlineError, randomHex, sha256 } from './online';
 
 /**
@@ -45,7 +45,13 @@ const problemOf = (error: unknown): BackupProblem => {
 };
 
 let lastSaved = '';
-let saving: Promise<void> = Promise.resolve();
+let queue: Promise<unknown> = Promise.resolve();
+/** Saving, turning off and restoring wait for each other, so a late save can't undo a delete. */
+const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+  const turn = queue.then(work);
+  queue = turn.catch(() => undefined);
+  return turn;
+};
 
 /** Locks everything and sends it. Throws when it doesn't get there. */
 const send = async (code: string, device: string, file: BackupFile): Promise<string> => {
@@ -81,58 +87,86 @@ const saveNow = async (always: boolean): Promise<void> => {
   }
 };
 
-/** Saves when something changed, or every time with `always`. Runs one at a time. */
-export const saveBackup = (always = false): Promise<void> => {
-  saving = saving.catch(() => undefined).then(() => saveNow(always));
-  return saving;
-};
+/** Saves when something changed, or every time with `always`. */
+export const saveBackup = (always = false): Promise<void> => inTurn(() => saveNow(always));
 
-export const newRecoveryCode = async (): Promise<string> => codeFromBytes(await getRandomBytesAsync(RECOVERY_LENGTH));
+/** The code, and the id this phone saves under. Made together, so trying again after a lost reply still counts as this phone. */
+export type NewBackup = { code: string; device: string };
+export const newBackup = async (): Promise<NewBackup> => ({
+  code: codeFromBytes(await getRandomBytesAsync(RECOVERY_LENGTH)),
+  device: await randomHex(DEVICE_BYTES),
+});
 
 /** Makes the first save, and only then turns backup on. Throws when it fails, so nobody thinks they're covered. */
-export const turnOnBackup = async (code: string): Promise<void> => {
-  const file = await fileNow();
-  if (!file) throw new OnlineError('journal');
-  const device = await randomHex(DEVICE_BYTES);
-  const savedAt = await send(code, device, file);
-  await keepCode(code);
-  actions.setBackup({ on: true, device, savedAt, problem: null });
-};
+export const turnOnBackup = ({ code, device }: NewBackup): Promise<void> =>
+  inTurn(async () => {
+    const file = await fileNow();
+    if (!file) throw new OnlineError('journal');
+    const savedAt = await send(code, device, file);
+    await keepCode(code);
+    actions.setBackup({ on: true, device, savedAt, problem: null });
+  });
 
-/** Deletes the copy on the server. When another phone uses it now, it only stops here. */
-export const turnOffBackup = async (): Promise<void> => {
-  await saving;
-  const code = await savedCode();
-  if (code && getState().backup.problem !== 'otherPhone') await call('delete_backup', { id: await idFor(code) });
-  await keepCode(null);
-  lastSaved = '';
-  actions.setBackup({ on: false, device: '', savedAt: null, problem: null });
-};
+/** Deletes the copy on the server. When another phone uses it now, the server keeps it and this phone only stops. */
+export const turnOffBackup = (): Promise<void> =>
+  inTurn(async () => {
+    const code = await savedCode();
+    if (code) await call('delete_backup', { id: await idFor(code), device: getState().backup.device });
+    await keepCode(null);
+    lastSaved = '';
+    actions.setBackup({ on: false, device: '', savedAt: null, problem: null });
+  });
 
+type Stored = { data: string; savedAt: string };
 export type Found = { code: string; savedAt: string; file: BackupFile };
 
 /** Finds and opens a backup without changing anything on this phone. Returns null when the code matches nothing. */
 export const findBackup = async (typed: string): Promise<Found | null> => {
   const code = cleanCode(typed);
   if (code.length !== RECOVERY_LENGTH) return null;
-  const found = await call<{ data: string; savedAt: string } | null>('load_backup', { id: await idFor(code) });
-  if (!found) return null;
-  const file = readBackup(await unlock(found.data, code));
-  return file ? { code, savedAt: found.savedAt, file } : null;
+  const stored = await call<Stored | null>('load_backup', { id: await idFor(code) });
+  if (!stored) return null;
+  const file = readBackup(await unlock(stored.data, code));
+  return file ? { code, savedAt: stored.savedAt, file } : null;
+};
+
+/** The backup's account, or the one this phone has now when the backup came from before buddies were turned on. */
+const accountFrom = (saved: Online): Online => {
+  const here = getState().online;
+  if (!saved.on) return here;
+  const secrets = [...saved.moveSecrets, saved.moveNext, ...here.moveSecrets, here.moveNext].filter(Boolean);
+  return { ...saved, moving: true, moveSecrets: [...new Set(secrets)], moveNext: '' };
 };
 
 /** Replaces what's on this phone with the backup, and makes this the phone that saves it from now on. */
-export const restoreBackup = async ({ code, savedAt, file }: Found): Promise<void> => {
-  // Saving stays off until everything is back, so a half-restored phone can't overwrite the good copy.
-  actions.setBackup({ on: false });
-  await saving;
-  await deleteJournal();
-  if (!(await readJournal())) throw new OnlineError('journal');
-  for (const entry of file.journal) await saveEntry(entry);
-  const device = await randomHex(DEVICE_BYTES);
-  await call('take_backup', { id: await idFor(code), device });
+export const restoreBackup = (found: Found): Promise<void> =>
+  inTurn(async () => {
+    if (!(await canReplaceJournal())) throw new OnlineError('journal');
+    const device = await randomHex(DEVICE_BYTES);
+    // The other phone may have saved since they looked, so this brings back the newest copy. Nothing here changes before it arrives.
+    const newest = await call<Stored | null>('take_backup', { id: await idFor(found.code), device });
+    const file = (newest && readBackup(await unlock(newest.data, found.code))) ?? found.file;
+    await replaceJournal(file.journal);
+    await keepCode(found.code);
+    lastSaved = '';
+    actions.restore({ ...file.state, online: accountFrom(file.state.online) }, { on: true, device, savedAt: newest?.savedAt ?? found.savedAt, problem: null });
+    saveState();
+  });
+
+/** Gives this phone its code back after the keychain lost it. */
+const reuse = async (code: string): Promise<void> => {
+  const { backup } = getState();
+  if (!backup.on || (await savedCode())) return;
   await keepCode(code);
-  lastSaved = '';
-  const online = { ...file.state.online, moving: file.state.online.on };
-  actions.restore({ ...file.state, online }, { on: true, device, savedAt, problem: null });
+  actions.setBackup({ problem: null });
 };
+
+/** Brings back only the journal. Days and logs on this phone stay as they are. */
+export const restoreJournal = ({ code, file }: Found): Promise<void> =>
+  inTurn(async () => {
+    if (!(await canReplaceJournal())) throw new OnlineError('journal');
+    await replaceJournal(file.journal);
+    await reuse(code);
+  });
+
+export const reuseCode = ({ code }: Found): Promise<void> => inTurn(() => reuse(code));

@@ -10,7 +10,7 @@ import { Stepper } from '@/components/Stepper';
 import { T } from '@/components/T';
 import { manageSubscription, restorePurchases } from '@/services/purchases';
 import { forgetCode, turnOffBackup } from '@/services/backup';
-import { onlineReady } from '@/services/online';
+import { accountId, forgetAccount, OnlineError, onlineReady } from '@/services/online';
 import { turnOff } from '@/services/people';
 import { deleteJournal } from '@/services/journal';
 import { askPermission, clearReminders, syncReminders } from '@/services/notifications';
@@ -71,7 +71,12 @@ export default function Me() {
 
   const deleteOnline = async () => {
     if (backup.on) await turnOffBackup();
-    if (online) await turnOff();
+    // Backup alone has an account too, and an old one can be left over after a move.
+    if (!online && !(await accountId())) return;
+    await turnOff().catch((error: unknown) => {
+      // The account already belongs to another phone, so there is nothing of this phone's left to delete.
+      if (!(error instanceof OnlineError) || error.reason !== 'moved') throw error;
+    });
   };
 
   const deleteHere = () => {
@@ -79,6 +84,7 @@ export default function Me() {
     screenTime.clearAll();
     actions.deleteEverything();
     forgetCode().catch(() => undefined);
+    forgetAccount().catch(() => undefined);
     deleteJournal().catch(() => Alert.alert('Your journal is still here', 'Everything else is gone, but we could not delete the journal. Please try again, or delete the app.'));
   };
 
@@ -94,7 +100,7 @@ export default function Me() {
             deleteHere();
           } catch {
             // The phone holds the only way to reach the server copy, so don't delete it without asking first.
-            Alert.alert("We couldn't reach the server", 'Nothing is deleted yet. Check your connection and try again, so your online copy goes too.', [
+            Alert.alert("We couldn't reach the server", 'Everything on this phone is still here. Check your connection and try again, so your online copy goes too.', [
               { text: 'OK', style: 'cancel' },
               { text: 'Delete this phone only', style: 'destructive', onPress: deleteHere },
             ]);

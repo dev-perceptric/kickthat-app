@@ -200,7 +200,9 @@ test('only the person who runs a group can remove people, and the old code stops
   await ok(owner, 'remove_member', { group_id: id, member: three.id });
   assert.deepEqual(await ok(owner, 'group_feed', { group_id: id }), []);
   assert.equal(await ok(three, 'use_code', { code }), null);
+  await ok(owner, 'post_to_group', { group_id: id, kind: 'note', body: 'see you' });
   await ok(owner, 'leave_group', { group_id: id });
+  assert.deepEqual(await ok(two, 'group_feed', { group_id: id }), [], 'messages go with the person who leaves');
   assert.equal((await people(two)).groups[0].owner, true, 'the next person takes over');
   await ok(two, 'leave_group', { group_id: id });
   assert.deepEqual((await people(two)).groups, []);
@@ -227,14 +229,23 @@ test('a new phone with the secret takes over buddies and groups, and nobody else
   const { id, members } = await group(2);
   const [old, friend] = members as [Phone, Phone];
   const secret = randomBytes(32).toString('hex');
-  await ok(old, 'save_me', { name: 'Old', move_hash: createHash('sha256').update(secret).digest('hex') });
+  const next = randomBytes(32).toString('hex');
+  const hash = (text: string) => createHash('sha256').update(text).digest('hex');
+  await ok(old, 'save_me', { name: 'Old', move_hash: hash(secret) });
   await ok(friend, 'use_code', { code: await ok(old, 'invite_buddy') });
   await ok(old, 'post_to_group', { group_id: id, kind: 'win', body: 'day one' });
 
   const thief = await phone('Thief');
-  assert.equal(await ok(thief, 'move_here', { secret: randomBytes(32).toString('hex') }), false);
+  assert.equal(await ok(thief, 'move_here', { secret: randomBytes(32).toString('hex'), next_hash: hash(next) }), false);
+  // The new phone is already in the group, and liked the same message. That must not get in the way.
   const fresh = await phone('Fresh');
-  assert.equal(await ok(fresh, 'move_here', { secret }), true);
+  await ok(fresh, 'use_code', { code: (await people(friend)).groups[0].code });
+  const [post] = await ok(friend, 'group_feed', { group_id: id });
+  await ok(old, 'cheer', { post_id: post.id, sent: true });
+  await ok(fresh, 'cheer', { post_id: post.id, sent: true });
+  assert.equal(await ok(fresh, 'move_here', { secret, next_hash: hash(next) }), true);
+  assert.equal(await ok(thief, 'move_here', { secret, next_hash: hash('x') }), false, 'the old secret works once');
+  assert.equal(await ok(fresh, 'move_here', { secret: next, next_hash: hash(next) }), true, 'asking again after a lost reply is fine');
   const moved = await people(fresh);
   assert.deepEqual([moved.buddies[0].name, moved.groups[0].owner], ['P1', true]);
   assert.equal((await ok(fresh, 'group_feed', { group_id: id }))[0].mine, true);
@@ -252,10 +263,12 @@ test('backups open only with the id, and one phone writes at a time', options, a
   assert.equal(await ok(other, 'load_backup', { id: randomBytes(32).toString('hex') }), null);
   assert.equal((await ok(other, 'load_backup', { id })).data, 'c2VjcmV0Mg==');
   await refused(other, 'save_backup', { id, device: 'phone-two', data: 'eA==' }, 'other_phone');
-  await ok(other, 'take_backup', { id, device: 'phone-two' });
+  assert.equal((await ok(other, 'take_backup', { id, device: 'phone-two' })).data, 'c2VjcmV0Mg==', 'it hands over the newest copy');
   await ok(other, 'save_backup', { id, device: 'phone-two', data: 'eA==' });
   await refused(me, 'save_backup', { id, device: 'phone-one', data: 'b2xk' }, 'other_phone');
   await ok(me, 'save_backup', { id: randomBytes(32).toString('hex'), device: 'phone-one', data: 'a'.repeat(3_000_000) });
-  await ok(other, 'delete_backup', { id });
+  await ok(me, 'delete_backup', { id, device: 'phone-one' });
+  assert.ok(await ok(other, 'load_backup', { id }), 'wiping the old phone leaves the new one alone');
+  await ok(other, 'delete_backup', { id, device: 'phone-two' });
   assert.equal(await ok(other, 'load_backup', { id }), null);
 });

@@ -27,7 +27,7 @@ It makes fresh secrets on the server, picks free ports, applies the files in `mi
 |---|---|---|
 | Name, day count, habit name | Only what the person switches on | Their buddies, and us |
 | Notes between buddies | Which ready-made note, for 30 days after the next one is sent | The two buddies, and us |
-| Group messages | The words. They stop showing after 90 days, and go for good when the group next gets a message | The group, and us |
+| Group messages | The words. They stop showing after 90 days, and go for good when the group next gets a message. They also go when their writer leaves | The group, and us |
 | Backup | One locked block | Only someone with the recovery code. We can't open it or tell whose it is |
 
 There are no emails, phone numbers or passwords. The app calls functions only, and every table is closed.
@@ -47,6 +47,13 @@ To see reports, and to remove someone who breaks the rules:
 select * from app_private.review;
 select app_private.ban('<author id>');
 ```
+
+`ban` takes them out of every group with their messages, and changes those groups' codes. It also remembers their phone when they had alerts on, so turning buddies off and on again won't bring them back. Someone with alerts off can still start over with a new account, but they'd need a new code from a member.
+
+## Limits that protect the server
+
+- 200 new accounts an hour from one internet address. This needs Traefik to see people's real addresses, so after the first setup it's worth a look at the auth log: if everyone shares one address there, please raise `GOTRUE_RATE_LIMIT_ANONYMOUS_USERS` in `docker-compose.kickthat.yml`.
+- New backups stop once all backups together pass 20 GB. People who already have one keep saving. The number is in `migrations/0002_backups.sql`.
 
 ## Testing
 

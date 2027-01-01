@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 
 import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
@@ -13,11 +13,13 @@ import { showCode } from '@/lib/codes';
 import { confirm } from '@/lib/confirm';
 import { isUnder18 } from '@/lib/onboarding';
 import { buddyLine, pingLine } from '@/lib/peopleText';
+import { sharedStatus } from '@/lib/share';
 import { useAction } from '@/lib/useAction';
 import { useLive } from '@/lib/useLive';
 import { useNow } from '@/lib/useNow';
-import { blockPerson, inviteBuddy, refreshPeople, removeBuddy, shareCode, turnOff, usePeople } from '@/services/people';
-import { askPermission } from '@/services/notifications';
+import { useProgress } from '@/lib/useProgress';
+import { blockPerson, inviteBuddy, refreshPeople, removeBuddy, sendStatus, shareCode, turnOff, usePeople } from '@/services/people';
+import { askPermission, hasPermission } from '@/services/notifications';
 import { actions, useApp } from '@/store/app';
 import { colors, size, space } from '@/theme';
 
@@ -131,18 +133,32 @@ function Everyone() {
 
 function Sharing() {
   const online = useApp((s) => s.online);
-  const hasHabit = useApp((s) => s.habits.length > 0);
+  const doneDays = useApp((s) => s.doneDays);
+  const { focus } = useProgress();
+  const [allowed, setAllowed] = useState(true);
+  const { error, run } = useAction();
+
+  useEffect(() => {
+    if (online.alerts) hasPermission().then(setAllowed, () => undefined);
+  }, [online.alerts]);
+
+  /** Sends it right away, because switching something off should mean off. */
+  const share = (change: { shareDays?: boolean; shareHabit?: boolean }) => {
+    actions.setOnline(change);
+    run(() => sendStatus(sharedStatus({ online: { ...online, ...change }, focus, doneDays })));
+  };
+
   return (
     <>
       <Label>What buddies see</Label>
       <Card>
-        {hasHabit ? (
+        {focus ? (
           <>
             <Row label="My day count">
-              <Toggle label="Share my day count" on={online.shareDays} onChange={(shareDays) => actions.setOnline({ shareDays })} />
+              <Toggle label="Share my day count" on={online.shareDays} onChange={(shareDays) => share({ shareDays })} />
             </Row>
             <Row label="My habit's name">
-              <Toggle label="Share my habit's name" on={online.shareHabit} onChange={(shareHabit) => actions.setOnline({ shareHabit })} />
+              <Toggle label="Share my habit's name" on={online.shareHabit} onChange={(shareHabit) => share({ shareHabit })} />
             </Row>
           </>
         ) : null}
@@ -152,11 +168,20 @@ function Sharing() {
             on={online.alerts}
             onChange={(alerts) => {
               actions.setOnline({ alerts });
-              if (alerts) askPermission();
+              if (alerts) askPermission().then(setAllowed, () => undefined);
             }}
           />
         </Row>
+        {online.alerts && !allowed ? (
+          <>
+            <T variant="small" color={colors.muted}>
+              {"Notifications are off for KickThat, so you won't hear when a buddy needs you."}
+            </T>
+            <Button label="Open Settings" kind="secondary" onPress={() => Linking.openSettings()} />
+          </>
+        ) : null}
       </Card>
+      {error ? <T color={colors.streakInk}>{"We couldn't tell the server yet, so your buddies still see what they saw before. We'll try again the next time you open KickThat."}</T> : null}
     </>
   );
 }

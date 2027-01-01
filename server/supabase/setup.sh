@@ -112,6 +112,13 @@ if [ ! -f "$DIR/.env" ]; then
           print "    ports: !override"
           print "      - 127.0.0.1:${APP_API_PORT}:8000/tcp"
         }
+        # Limits new accounts per internet address. Traefik sets X-Real-Ip itself, and Caddy passes it on as it is.
+        # X-Forwarded-For would not work: Caddy rewrites it, so everybody would share one limit.
+        if (service == "auth") {
+          print "    environment:"
+          print "      GOTRUE_RATE_LIMIT_HEADER: X-Real-Ip"
+          print "      GOTRUE_RATE_LIMIT_ANONYMOUS_USERS: 200"
+        }
         if (service == "supavisor") {
           print "    ports: !override"
           print "      - 127.0.0.1:${APP_DB_PORT}:5432"

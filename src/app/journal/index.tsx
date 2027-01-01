@@ -162,8 +162,9 @@ function DreamCard({ dreams, today }: { dreams: Entry[]; today: DayKey }) {
 }
 
 function Closed({ locked }: { locked: boolean }) {
+  const backedUp = useApp((s) => s.backup.on);
   const startOver = () => {
-    Alert.alert('Start a new journal?', 'The old one will be deleted for good. Nobody can open it without its key, including us.', [
+    Alert.alert('Start a new journal?', `The old one will be deleted for good. Nobody can open it without its key, including us.${backedUp ? ' The copy in your backup will be replaced too, so bring that one back first if you want to keep it.' : ''}`, [
       { text: 'Not now', style: 'cancel' },
       { text: 'Start new', style: 'destructive', onPress: () => restartJournal() },
     ]);
@@ -178,6 +179,7 @@ function Closed({ locked }: { locked: boolean }) {
             ? 'Its key is missing from this iPhone. This can happen after moving to a new phone without an encrypted backup.'
             : "We couldn't turn on encryption, so we've kept the journal closed to protect what you write. Updating KickThat may fix this."}
         </T>
+        {locked && backedUp ? <Button label="Bring it back from my backup" onPress={() => router.push({ pathname: '/backup/restore', params: { kind: 'journal' } })} /> : null}
         {locked ? <Button label="Start a new journal" kind="secondary" onPress={startOver} /> : null}
       </Card>
     </Screen>

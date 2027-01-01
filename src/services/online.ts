@@ -3,7 +3,7 @@ import { digestStringAsync, CryptoDigestAlgorithm, getRandomBytesAsync } from 'e
 import Storage from 'expo-sqlite/kv-store';
 import { AppState, Platform } from 'react-native';
 
-import { actions, getState } from '@/store/app';
+import { actions, getState, saveState } from '@/store/app';
 
 /**
  * The connection to our own server. It's only opened after someone turns on buddies, groups or backup.
@@ -79,35 +79,49 @@ const run = async <T>(name: string, args: object): Promise<T> => {
   return data as T;
 };
 
-/** A new account with no form: no email, phone number or password. Returns true when it had to make one. */
-const signIn = async (): Promise<boolean> => {
+/** True when this phone is signed in to an account. Works offline. */
+export const accountId = async (): Promise<string | null> => (onlineReady ? ((await db().auth.getSession()).data.session?.user.id ?? null) : null);
+
+/** A new account with no form: no email, phone number or password. */
+const signIn = async (): Promise<void> => {
   const { data, error } = await db().auth.getSession();
   // Being offline isn't the same as being signed out. Making a new account here would lose someone's buddies.
   if (error && isAuthRetryableFetchError(error)) throw new OnlineError('offline');
-  if (data.session) return false;
+  if (data.session) return;
+  // Noted before signing in, so a dropped connection right after can't make the move get forgotten.
+  if (getState().online.on) {
+    actions.setOnline({ moving: true });
+    saveState();
+  }
   const made = await db().auth.signInAnonymously();
   if (made.error) throw new OnlineError('offline');
-  return true;
 };
 
-/** Takes over the account from before, then changes the secret so the old phone can't take it back. */
+/** Takes over the account from before. The server swaps the secret too, so the old phone can't take it back. */
 const moveHere = async (): Promise<void> => {
-  const { moveSecret, name } = getState().online;
-  if (!(await run<boolean>('move_here', { secret: moveSecret }))) {
-    actions.buddiesMoved();
-    throw new OnlineError('moved');
+  const { moveSecrets, moveNext } = getState().online;
+  const next = moveNext || (await randomHex());
+  actions.setOnline({ moveNext: next });
+  // On disk before the server hears about it. If the reply gets lost, the next try can use either one.
+  saveState();
+  const next_hash = await sha256(next);
+  for (const secret of [...moveSecrets, next]) {
+    if (await run<boolean>('move_here', { secret, next_hash })) {
+      actions.setOnline({ moving: false, moveSecrets: [next], moveNext: '' });
+      saveState();
+      return;
+    }
   }
-  const next = await randomHex();
-  await run('save_me', { name, move_hash: await sha256(next) });
-  actions.setOnline({ moving: false, moveSecret: next });
+  actions.buddiesMoved();
+  throw new OnlineError('moved');
 };
 
 let connecting: Promise<void> | undefined;
 const connect = (): Promise<void> => {
   connecting ??= (async () => {
-    const fresh = await signIn();
+    await signIn();
     const { on, moving } = getState().online;
-    if (on && (fresh || moving)) await moveHere();
+    if (on && moving) await moveHere();
   })().finally(() => {
     connecting = undefined;
   });
@@ -133,5 +147,5 @@ export const call = async <T = void>(name: string, args: object = {}): Promise<T
 
 /** Signs this phone out. The account itself has to be deleted first, or it stays on the server. */
 export const forgetAccount = async (): Promise<void> => {
-  await db().auth.signOut({ scope: 'local' });
+  if (onlineReady) await db().auth.signOut({ scope: 'local' });
 };
