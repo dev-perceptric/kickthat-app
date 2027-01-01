@@ -4,7 +4,7 @@ Quit porn, weed, drinking, vaping or doomscrolling, or cut back on them. One day
 
 An iPhone app built with Expo (SDK 58), Expo Router and our own Swift module for Apple Screen Time. Same spirit as SayHallelujah: private, kind, and everything on the phone.
 
-The full feature plan is in [`docs/plan.md`](docs/plan.md). The next batch is in [`docs/next-build.md`](docs/next-build.md). Research on QUITTR, Brainbuddy, Relay, I Am Sober, Opal and others is in [`docs/research`](docs/research).
+The full feature plan is in [`docs/plan.md`](docs/plan.md). The daily-use batch is in [`docs/next-build.md`](docs/next-build.md). Research on QUITTR, Brainbuddy, Relay, I Am Sober, Opal and others is in [`docs/research`](docs/research).
 
 ## What works now (v1 core)
 
@@ -20,10 +20,24 @@ The full feature plan is in [`docs/plan.md`](docs/plan.md). The next batch is in
 - **Me:** habits, goals, your why, reminder times, a daily coaching note (Plus), Face ID lock each time the app is left, crisis lines, Plus, restore, cancel, delete all data.
 - **30 lessons** (days 1–7 motivational interviewing, days 8–30 CBT). Free: first 3.
 
+### Daily-use tools
+
+- **Insights** (Plus, with the top trigger free): hard hours with one tap to block apps then, top triggers with your own plans, what helps, mood and cravings, and weekly use. After an urge passes, two optional questions feed it.
+- **Step-down plan** (Plus; nicotine, weed and scrolling, never alcohol): one smaller step a week. A week with 5 good days moves on, and a hard week repeats. At zero, the habit becomes a quit goal.
+- **Tolerance break** (weed): 21 or 28 days, then a choice of what's next.
+- **Journal:** entries with 60 prompts, a dream log for weed, and letters that open at a milestone. 3 free entries a week.
+- **Challenges:** eight short goals, one at a time. Finishing one gives a badge and a scarf for the pet.
+- **Savings goal and share cards:** a bar that fills with money not spent, and pictures to share. Cards never name the habit unless you turn that on.
+- **Focus sessions:** block picked apps for 15 minutes (free) up to 2 hours, with no early end in the app.
+- **Daily limit** (Plus): 15 to 180 minutes for the picked apps, then blocked until midnight.
+- **Earn your scroll** (Plus): minutes from lessons, check-ins, walking and more. Urges, slips and days free never earn any.
+
+Focus, the daily limit and earned minutes need a test on a real iPhone before anyone relies on them.
+
 ## Not built yet
 
 - Control Center button.
-- AI coach, journal, nicotine taper, support person, teams, faith mode (v1.1 and v2 in the plan).
+- AI coach, support person, teams, faith mode (v1.1 and v2 in the plan).
 - Sign in with Apple and backup.
 
 ## Run it
@@ -34,6 +48,12 @@ npm run typecheck
 npm run lint
 npm test
 npx expo start --web       # quick look in a browser (no blocker on web)
+```
+
+An iOS simulator build shows that the Swift code compiles. It needs no Apple account:
+
+```bash
+npx eas-cli@latest build --profile simulator --platform ios
 ```
 
 The blocker needs a development build on a real iPhone (Screen Time does not run in the simulator or Expo Go):
@@ -53,7 +73,8 @@ Without the key, a development build unlocks Plus for testing, and a release bui
 1. Add your Apple team ID to `app.json` as `expo.ios.appleTeamId`.
 2. Create the App Group `group.app.kickthat` in the Apple Developer portal. The app and all four extensions use it.
 3. Ask Apple for the **Family Controls (Distribution)** entitlement for the app and the three blocker extensions (the widget doesn't need it) at developer.apple.com/contact/request/family-controls-distribution. Development builds work without it; TestFlight and the App Store do not. Approval can take weeks, so ask first.
-4. Test on a device: the pass window trick in `targets/_shared/KickThatShared.swift` (`grantPass`) starts the schedule in the past to get around Apple's 15-minute minimum. It is marked "check on device".
+4. Answer Apple's encryption question again in App Store Connect. The journal uses SQLCipher (AES), so check that `ITSAppUsesNonExemptEncryption` in `app.json` is still right.
+5. Test on a device: the pass window trick in `targets/_shared/KickThatShared.swift` (`grantPass`) starts the schedule in the past to get around Apple's 15-minute minimum. It is marked "check on device".
 
 ## How the blocker works
 
@@ -61,9 +82,14 @@ Without the key, a development build unlocks Plus for testing, and a release bui
 - `targets/` holds the widgets and three blocker extensions, built by `@bacons/apple-targets`:
   - `shield-config`: the block screen's look and words.
   - `shield-action`: the buttons. "Breathe to open" opens the pause screen directly on iOS 26.5 and later. Older versions send a notification that opens it.
-  - `activity-monitor`: wakes at the edges of block hours and when a pass ends.
+  - `activity-monitor`: wakes at the edges of block hours, when a pass or a focus session ends, and when the daily limit is reached.
+- The order is fixed in `shouldShield()`: a focus session beats everything, then an open pass, then the daily limit and block hours.
 - The app and the blocker extensions share `targets/_shared/KickThatShared.swift` (linked into each folder). Every piece calls `reconcile()`, which works out the wanted state and applies it, because Apple's callbacks can be late. The app also calls it each time it opens.
 - iPhone can only block a whole app, so "Reels only" is not possible. The copy says so.
+
+## How the journal stays private
+
+Entries live in their own SQLCipher database (`src/services/journal.ts`), and the key sits in the iPhone keychain. `PRAGMA key` does nothing when a build lacks SQLCipher, so the app checks `PRAGMA cipher_version` first and keeps the journal closed if it's missing. "Delete all my data" removes the database and its key. On the web preview, entries stay in memory only.
 
 ## Layout
 
@@ -72,7 +98,7 @@ src/app          screens (Expo Router)
 src/components   shared UI: Raised (3D press), Button, Option, Card, Pet, Breath, Hold, Step
 src/data         habits and quizzes, lessons, timelines, crisis lines
 src/lib          counting rules (pure, tested), dates, onboarding order
-src/services     Screen Time, notifications, purchases
+src/services     Screen Time, notifications, purchases, the journal, steps
 src/store        app state, saved on the phone
 modules          Swift Screen Time module
 targets          Screen Time extensions and widgets

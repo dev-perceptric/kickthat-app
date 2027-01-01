@@ -1,6 +1,13 @@
 # Next build: the daily-use batch
 
-Date: Jan 1, 2027. Status: planned, nothing here is built yet. It builds on the branch `claude/v1-safety-cutback-widgets`.
+Date: Jan 1, 2027. Status: steps 1 to 7 are written on the branch `claude/v1-safety-cutback-widgets`. The blocker parts (steps 6 and 7) still need a real iPhone.
+
+**What changed while building:**
+- Screen-free evenings uses one tap, because the app can't see whether someone kept to their block hours.
+- A step-down week with nothing logged repeats, because we can't tell how it went.
+- Dry month only shows for people who track alcohol.
+- On the web preview, journal entries stay in memory and are never saved.
+- When the daily limit is reached, changing it starts the next day.
 
 **Goal:** give people a reason to open KickThat every day, using only the phone. No accounts, no server, no running cost.
 
