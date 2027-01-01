@@ -6,6 +6,8 @@ import type { ChallengeId } from '@/data/challenges';
 import { unitOf, type HabitId, type NicotineUnit } from '@/data/habits';
 import type { Normal } from '@/lib/activity';
 import { catchUp } from '@/lib/catchUp';
+import type { WatchWin } from '@/services/screenTime';
+import { addWatchWins } from '@/lib/watch';
 import type { Slot, WearId } from '@/data/wardrobe';
 import type { ActiveChallenge } from '@/lib/challenges';
 import { dayTotals, withPlan, type CutPlan } from '@/lib/cutback';
@@ -459,6 +461,13 @@ export const actions = {
 
   logUrge: (urge: Omit<UrgeLog, 'id' | 'at'>) =>
     setState((s) => ({ urges: [{ ...urge, id: newId(), at: new Date().toISOString() }, ...s.urges] })),
+
+  /** Urges beaten on the Watch. They count for the habit shown on Today. Ones saved before are skipped. */
+  logWatchWins: (wins: WatchWin[]) =>
+    setState((s) => {
+      const urges = s.focus ? addWatchWins(s.urges, wins, s.focus) : null;
+      return urges ? { urges } : {};
+    }),
 
   /** Adds what set off the last urge, or what helped. Both are optional. */
   noteLastUrge: (note: Pick<UrgeLog, 'trigger' | 'helped'>) =>

@@ -16,6 +16,7 @@ The full feature plan is in [`docs/plan.md`](docs/plan.md). The daily-use batch 
 - **Slips:** no shame words. Only the current streak resets. Total days and best streak stay.
 - **Block tab:** Apple's app picker, pause or hard block, block hours, Apple's adult-site filter, a filter lock with a 24-hour wait (Plus), stats. Pause mode makes each pass today wait longer (15, 30, 60, then 90 seconds).
 - **Progress:** pet level, counters, milestones, month calendar, recovery timeline with sources, the 30-day plan.
+- **Apple Watch:** the day count, the pet, and breathing with taps on the wrist for an urge. A beaten urge goes back to the phone. It never names the habit.
 - **Widgets:** Home Screen (pet and days, Help now) and Lock Screen (days, Help now). They never name the habit.
 - **Me:** habits, goals, your why, reminder times, a daily coaching note (Plus), Face ID lock each time the app is left, crisis lines, Plus, restore, cancel, delete all data.
 - **30 lessons per habit** (days 1–7 motivational interviewing, days 8–30 CBT). Ten of the 30 are written for that habit, in `src/data/tracks.ts`. Free: first 3.
@@ -56,7 +57,7 @@ Focus, the daily limit and earned minutes need a test on a real iPhone before an
 
 ## Not built yet
 
-- AI coach, an Apple Watch app and Vietnamese.
+- AI coach and Vietnamese.
 
 ## Run it
 

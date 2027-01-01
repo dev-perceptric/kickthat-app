@@ -22,11 +22,15 @@ type Native = {
   setWidget: (widget: WidgetData) => void;
   clearAll: () => void;
   takeRoute: () => string;
-  addListener: (event: 'onRoute', listener: () => void) => { remove: () => void };
+  takeWatchWins: () => WatchWin[];
+  addListener: (event: 'onRoute' | 'onWatch', listener: () => void) => { remove: () => void };
 };
 
 /** What the widgets show. `startedAt` lets a quit counter move on its own; `days` is used when it is 0. */
-export type WidgetData = { startedAt: number; days: number; level: number };
+export type WidgetData = { startedAt: number; days: number; level: number; language: string };
+
+/** An urge beaten on the Watch. `at` is in seconds since 1970. */
+export type WatchWin = { id: string; at: number; seconds: number };
 
 /** `limitHit` and `extraUsed` are 1 or 0. */
 type Stats = { passesToday: number; backedOut: number; limitHit: number; extraUsed: number };
@@ -119,6 +123,13 @@ export const screenTime = {
   waitSeconds: (passesToday: number): number => WAITS[Math.min(passesToday, WAITS.length - 1)] ?? WAITS[0],
 
   setWidget: (widget: WidgetData): void => native?.setWidget(widget),
+
+  /** Urges beaten on the Watch that aren't saved yet. */
+  takeWatchWins: (): WatchWin[] => native?.takeWatchWins() ?? [],
+  onWatch: (listener: () => void): (() => void) => {
+    const subscription = native?.addListener('onWatch', listener);
+    return () => subscription?.remove();
+  },
 
   clearAll: (): void => native?.clearAll(),
 

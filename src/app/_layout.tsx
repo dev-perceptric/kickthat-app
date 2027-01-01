@@ -13,6 +13,7 @@ import { Pet } from '@/components/Pet';
 import { T } from '@/components/T';
 import { useOnlineSync } from '@/lib/useOnlineSync';
 import { useSiri } from '@/lib/useSiri';
+import { useWatch } from '@/lib/useWatch';
 import { useCatchUp } from '@/lib/useCatchUp';
 import { useWidgetSync } from '@/lib/useWidgetSync';
 import { startPurchases } from '@/services/purchases';
@@ -78,6 +79,7 @@ export default function RootLayout() {
   useWidgetSync();
   useCatchUp();
   useOnlineSync();
+  useWatch();
   usePush(fontsLoaded || fontError !== null);
   useSiri(fontsLoaded || fontError !== null);
 

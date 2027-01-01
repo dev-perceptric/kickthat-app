@@ -21,24 +21,30 @@ struct WidgetRecord: Record {
   @Field var startedAt: Double = 0
   @Field var days: Int = 0
   @Field var level: Int = 1
+  @Field var language: String = "en"
 }
 
 public class KickThatScreenTimeModule: Module {
   private var routeObserver: NSObjectProtocol?
+  private var watchObserver: NSObjectProtocol?
 
   public func definition() -> ModuleDefinition {
     Name("KickThatScreenTime")
-    Events("onRoute")
+    Events("onRoute", "onWatch")
 
     OnCreate {
       // Siri and Control Center post this from KickThatIntents.swift.
       self.routeObserver = NotificationCenter.default.addObserver(forName: Notification.Name("kickthat.route"), object: nil, queue: .main) { [weak self] _ in
         self?.sendEvent("onRoute", [:])
       }
+      self.watchObserver = NotificationCenter.default.addObserver(forName: WatchLink.arrived, object: nil, queue: .main) { [weak self] _ in
+        self?.sendEvent("onWatch", [:])
+      }
+      WatchLink.shared.start()
     }
 
     OnDestroy {
-      if let observer = self.routeObserver { NotificationCenter.default.removeObserver(observer) }
+      for observer in [self.routeObserver, self.watchObserver].compactMap({ $0 }) { NotificationCenter.default.removeObserver(observer) }
     }
 
     /// The screen Siri or Control Center asked for in the last minute, or an empty string. Clears it.
@@ -49,6 +55,9 @@ public class KickThatScreenTimeModule: Module {
       defaults.removeObject(forKey: "pendingRoute")
       return age < 60 ? route : ""
     }
+
+    /// Urges beaten on the Watch since the last call: id, at (seconds since 1970) and seconds.
+    Function("takeWatchWins") { () -> [[String: Any]] in WatchLink.shared.takeWins() }
 
     Function("authorizationStatus") { () -> String in
       switch AuthorizationCenter.shared.authorizationStatus {
@@ -153,13 +162,15 @@ public class KickThatScreenTimeModule: Module {
     }
 
     Function("setWidget") { (widget: WidgetRecord) in
-      WidgetData.save(startedAt: widget.startedAt, days: widget.days, level: widget.level)
+      WidgetData.save(startedAt: widget.startedAt, days: widget.days, level: widget.level, language: widget.language)
+      WatchLink.shared.send(["startedAt": widget.startedAt, "days": widget.days, "level": widget.level, "language": widget.language])
       WidgetCenter.shared.reloadAllTimelines()
     }
 
     Function("clearAll") {
       KickThatShared.clearAll()
       WidgetData.clear()
+      WatchLink.shared.clear()
       WidgetCenter.shared.reloadAllTimelines()
     }
   }

@@ -15,6 +15,6 @@ export const useWidgetSync = (): void => {
   const days = quitting ? 0 : (focus?.current ?? 0);
 
   useEffect(() => {
-    if (onboarded) screenTime.setWidget({ startedAt, days, level: pet.level });
+    if (onboarded) screenTime.setWidget({ startedAt, days, level: pet.level, language: 'en' });
   }, [onboarded, startedAt, days, pet.level]);
 };
