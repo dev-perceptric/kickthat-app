@@ -4,7 +4,7 @@ module.exports = (config) => ({
   name: 'KickThatWidget',
   displayName: 'KickThat',
   deploymentTarget: '17.0',
-  frameworks: ['WidgetKit', 'SwiftUI'],
+  frameworks: ['WidgetKit', 'SwiftUI', 'ActivityKit', 'AppIntents'],
   entitlements: {
     'com.apple.security.application-groups': config.ios.entitlements['com.apple.security.application-groups'],
   },

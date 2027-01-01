@@ -15,6 +15,7 @@
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
+        "NSSupportsLiveActivities": true,
         "NSFaceIDUsageDescription": "Lock KickThat so only you can open it."
       },
       "entitlements": {
@@ -68,6 +69,7 @@
         }
       ],
       "@bacons/apple-targets",
+      "./plugins/with-shortcuts",
       "expo-sharing",
       [
         "expo-secure-store",
@@ -88,7 +90,8 @@
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": true
         }
-      ]
+      ],
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

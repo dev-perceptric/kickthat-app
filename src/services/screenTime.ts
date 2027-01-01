@@ -21,6 +21,8 @@ type Native = {
   countBackedOut: () => void;
   setWidget: (widget: WidgetData) => void;
   clearAll: () => void;
+  takeRoute: () => string;
+  addListener: (event: 'onRoute', listener: () => void) => { remove: () => void };
 };
 
 /** What the widgets show. `startedAt` lets a quit counter move on its own; `days` is used when it is 0. */
@@ -119,6 +121,13 @@ export const screenTime = {
   setWidget: (widget: WidgetData): void => native?.setWidget(widget),
 
   clearAll: (): void => native?.clearAll(),
+
+  /** The screen Siri or Control Center just asked for, once. */
+  takeRoute: (): string => native?.takeRoute() ?? '',
+  onRoute: (listener: () => void): (() => void) => {
+    const subscription = native?.addListener('onRoute', listener);
+    return () => subscription?.remove();
+  },
 };
 
 export const toMinutes = (time: string): number => {

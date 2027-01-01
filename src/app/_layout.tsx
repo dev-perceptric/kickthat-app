@@ -12,6 +12,7 @@ import { Button } from '@/components/Button';
 import { Pet } from '@/components/Pet';
 import { T } from '@/components/T';
 import { useOnlineSync } from '@/lib/useOnlineSync';
+import { useSiri } from '@/lib/useSiri';
 import { useCatchUp } from '@/lib/useCatchUp';
 import { useWidgetSync } from '@/lib/useWidgetSync';
 import { startPurchases } from '@/services/purchases';
@@ -78,6 +79,7 @@ export default function RootLayout() {
   useCatchUp();
   useOnlineSync();
   usePush(fontsLoaded || fontError !== null);
+  useSiri(fontsLoaded || fontError !== null);
 
   useEffect(() => {
     if (fontsLoaded || fontError) SplashScreen.hideAsync();

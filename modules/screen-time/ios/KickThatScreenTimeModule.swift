@@ -24,8 +24,31 @@ struct WidgetRecord: Record {
 }
 
 public class KickThatScreenTimeModule: Module {
+  private var routeObserver: NSObjectProtocol?
+
   public func definition() -> ModuleDefinition {
     Name("KickThatScreenTime")
+    Events("onRoute")
+
+    OnCreate {
+      // Siri and Control Center post this from KickThatIntents.swift.
+      self.routeObserver = NotificationCenter.default.addObserver(forName: Notification.Name("kickthat.route"), object: nil, queue: .main) { [weak self] _ in
+        self?.sendEvent("onRoute", [:])
+      }
+    }
+
+    OnDestroy {
+      if let observer = self.routeObserver { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    /// The screen Siri or Control Center asked for in the last minute, or an empty string. Clears it.
+    Function("takeRoute") { () -> String in
+      let defaults = KickThatShared.defaults
+      let route = defaults.string(forKey: "pendingRoute") ?? ""
+      let age = Date().timeIntervalSince1970 - defaults.double(forKey: "pendingRouteAt")
+      defaults.removeObject(forKey: "pendingRoute")
+      return age < 60 ? route : ""
+    }
 
     Function("authorizationStatus") { () -> String in
       switch AuthorizationCenter.shared.authorizationStatus {
@@ -90,6 +113,7 @@ public class KickThatScreenTimeModule: Module {
 
     Function("reconcile") {
       KickThatShared.reconcile()
+      FocusCountdown.tidy()
     }
 
     Function("grantPass") { (minutes: Int) in
@@ -98,7 +122,9 @@ public class KickThatScreenTimeModule: Module {
 
     /// Returns the end time in seconds since 1970, or 0 when it could not start.
     Function("startFocus") { (minutes: Int, keepApps: Bool) -> Double in
-      KickThatShared.startFocus(minutes: minutes, keepApps: keepApps)
+      let until = KickThatShared.startFocus(minutes: minutes, keepApps: keepApps)
+      if until > 0 { FocusCountdown.start(until: Date(timeIntervalSince1970: until)) }
+      return until
     }
 
     Function("endPass") {

@@ -1,4 +1,5 @@
 // Home and Lock Screen widgets. They show a day count and the pet, and never name the habit.
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -146,7 +147,7 @@ struct HomeWidget: Widget {
   var body: some WidgetConfiguration {
     StaticConfiguration(kind: "kickthat.home", provider: DaysProvider()) { HomeView(entry: $0) }
       .configurationDisplayName("Your days")
-      .description("Your day count and your buddy. It never names your habit.")
+      .description("Your day count and your pet. It never names your habit.")
       .supportedFamilies([.systemSmall])
   }
 }
@@ -169,11 +170,43 @@ struct UrgeWidget: Widget {
   }
 }
 
+/// A button for Control Center, the Lock Screen and the Action button.
+@available(iOS 18.0, *)
+struct HelpControl: ControlWidget {
+  var body: some ControlWidgetConfiguration {
+    StaticControlConfiguration(kind: "kickthat.control.help") {
+      ControlWidgetButton(action: OpenHelpIntent()) {
+        Label("Help now", systemImage: "bolt.fill")
+      }
+    }
+    .displayName("Help now")
+    .description("Opens help to get through a hard moment.")
+  }
+}
+
+@available(iOS 18.0, *)
+struct BreatheControl: ControlWidget {
+  var body: some ControlWidgetConfiguration {
+    StaticControlConfiguration(kind: "kickthat.control.breathe") {
+      ControlWidgetButton(action: OpenBreathingIntent()) {
+        Label("Breathe", systemImage: "leaf.fill")
+      }
+    }
+    .displayName("Breathe")
+    .description("Plays a few minutes of slow breathing.")
+  }
+}
+
 @main
 struct KickThatWidgets: WidgetBundle {
   var body: some Widget {
     HomeWidget()
     LockDaysWidget()
     UrgeWidget()
+    FocusLiveActivity()
+    if #available(iOS 18.0, *) {
+      HelpControl()
+      BreatheControl()
+    }
   }
 }

@@ -32,6 +32,12 @@ The full feature plan is in [`docs/plan.md`](docs/plan.md). The daily-use batch 
 - **Daily limit** (Plus): 15 to 180 minutes for the picked apps, then blocked until midnight.
 - **Earn your scroll** (Plus): minutes from lessons, check-ins, walking and more. Urges, slips and days free never earn any.
 
+### Siri, Control Center and the Lock Screen
+
+- **Siri and Shortcuts:** "Help me with KickThat", "Breathe with KickThat" and "Focus with KickThat" work without any setup.
+- **Control Center (iOS 18 and later):** Help now and Breathe buttons. They fit the Lock Screen and the Action button too.
+- **Focus countdown:** a live timer on the Lock Screen and in the Dynamic Island. It changes to "You made it" on its own when time is up.
+
 ### Listening
 
 Five guided sessions, 21 minutes in all: riding out an urge, slow breathing, after a slip, morning and sleep. They play offline and with the screen locked, and the words show on screen. The first three are free forever. The words are in `src/data/audioScripts.json`, and `scripts/make-audio.py` records them with Kokoro, a free voice model.
