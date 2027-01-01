@@ -4,6 +4,7 @@ import { test } from 'node:test';
 
 import type { HabitId } from '../src/data/habits';
 import { findLesson, nextLesson, programFor } from '../src/data/tracks';
+import { DEVOTIONS, devotionFor, findMoment, MOMENTS, verseOf } from '../src/data/faith';
 import { earnedWear, wearing } from '../src/data/wardrobe';
 import { catchUp } from '../src/lib/catchUp';
 
@@ -54,4 +55,17 @@ test('a new outfit is announced once, and never over other news', () => {
   assert.deepEqual(catchUp({ ...state, ...moved } as never, now), {});
   const busy = catchUp({ ...state, notice: { title: 'x', text: 'y' } } as never, now);
   assert.deepEqual(busy, { wardrobe: ['beanie'] });
+});
+
+test('every verse has its text in both languages', () => {
+  const all = [...DEVOTIONS, ...Object.values(MOMENTS)];
+  assert.equal(new Set(all.map((item) => item.ref)).size, all.length);
+  for (const item of all) {
+    for (const language of ['en', 'vi'] as const) {
+      const verse = verseOf(item.ref, language);
+      assert.ok(verse.text.length > 20 && /\d/.test(verse.place), `${item.ref} ${language}`);
+    }
+  }
+  assert.equal(devotionFor(30), devotionFor(0));
+  assert.equal(findMoment('toString'), undefined);
 });

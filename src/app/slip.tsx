@@ -21,6 +21,7 @@ export default function Slip() {
   const tracked = useApp((s) => s.habits);
   // Cut-back habits use the log instead.
   const habits = tracked.filter((item) => item.goal === 'quit');
+  const faith = useApp((s) => s.faith);
   const progress = useProgress();
   const fallback = habits.find((item) => item.id === progress.focus?.id)?.id ?? habits[0]?.id;
   const [habit, setHabit] = useState<HabitId | undefined>(habits.some((h) => h.id === params.habit) ? (params.habit as HabitId) : fallback);
@@ -49,6 +50,7 @@ export default function Slip() {
       ) : null}
 
       <Button label="Listen first" icon="heart" kind="secondary" onPress={() => router.push({ pathname: '/listen/[id]', params: { id: 'after' } })} />
+      {faith ? <Button label="Pray first" kind="ghost" onPress={() => router.push({ pathname: '/faith', params: { moment: 'slip' } })} /> : null}
 
       {habits.length > 1 ? (
         <>

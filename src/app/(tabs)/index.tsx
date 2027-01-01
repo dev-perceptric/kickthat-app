@@ -17,7 +17,8 @@ import { HABITS, unitOf } from '@/data/habits';
 import { FREE_LESSONS } from '@/data/program';
 import { nextLesson, programFor } from '@/data/tracks';
 import { dayTotals, nextStep, planOn } from '@/lib/cutback';
-import { fromKey, greeting } from '@/lib/dates';
+import { devotionFor, findMoment, verseOf, type Moment } from '@/data/faith';
+import { dayOfYear, fromKey, greeting } from '@/lib/dates';
 import { canStepDown } from '@/lib/stepdown';
 import { useNeedsDoctor } from '@/lib/onboarding';
 import { alcoholFlag } from '@/lib/safety';
@@ -44,6 +45,7 @@ export default function Today() {
   const plus = useApp((s) => s.plus);
   const lessonsDone = useApp((s) => s.lessonsDone);
   const checkIns = useApp((s) => s.checkIns);
+  const faith = useApp((s) => s.faith);
   const progress = useProgress();
   const gated = useNeedsDoctor(progress.focus?.id);
   const { focus } = progress;
@@ -125,6 +127,8 @@ export default function Today() {
           <Button label="I promise" onPress={actions.pledge} />
         )}
       </Card>
+
+      {faith ? <FaithCard moment={evening && checkedIn ? 'night' : undefined} /> : null}
 
       {lesson ? (
         <Pressable accessibilityRole="button" onPress={() => router.push((lessonLocked ? '/paywall' : `/lesson/${lesson.id}`) as Href)}>
@@ -249,6 +253,24 @@ function PlanCard({ habit }: { habit: HabitView }) {
         </Card>
       ) : null}
     </>
+  );
+}
+
+/** Only in faith mode: today's verse, or a prayer for the night once the evening check-in is done. */
+function FaithCard({ moment }: { moment?: Moment }) {
+  const { today } = useProgress();
+  const devotion = findMoment(moment) ?? devotionFor(dayOfYear(today));
+  const verse = verseOf(devotion.ref);
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/faith', params: moment ? { moment } : {} })}>
+      <Card>
+        <Label>{moment ? 'Before you sleep' : 'Verse for today'}</Label>
+        <T variant="heading">{verse.text}</T>
+        <T variant="small" color={colors.muted}>
+          {verse.place}
+        </T>
+      </Card>
+    </Pressable>
   );
 }
 

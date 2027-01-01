@@ -32,6 +32,7 @@ const clock = (seconds: number): string =>
 export default function Urge() {
   const habits = useApp((s) => s.habits);
   const why = useApp((s) => s.why);
+  const faith = useApp((s) => s.faith);
   const slips = useApp((s) => s.slips);
   const progress = useProgress();
   const [habit, setHabit] = useState<HabitId | null>(habits.length === 1 ? (habits[0]?.id ?? null) : null);
@@ -143,6 +144,7 @@ export default function Urge() {
           Urges rise and fall like a wave. This one will pass too.
         </T>
         <Button label="Let a voice guide me" kind="secondary" onPress={() => router.push({ pathname: '/listen/[id]', params: { id: 'wave' } })} />
+        {faith ? <Button label="Pray first" kind="ghost" onPress={() => router.push({ pathname: '/faith', params: { moment: 'urge' } })} /> : null}
       </Screen>
     );
   }

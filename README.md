@@ -27,6 +27,7 @@ The full feature plan is in [`docs/plan.md`](docs/plan.md). The daily-use batch 
 - **Tolerance break** (weed): 21 or 28 days, then a choice of what's next.
 - **Journal:** entries with 60 prompts, a dream log for weed, and letters that open at a milestone. 3 free entries a week.
 - **Challenges:** eight short goals, one at a time. Finishing one gives a badge, and the first one gives the pet a scarf.
+- **Faith mode** (off until someone turns it on): a Bible verse, a thought and a prayer each day, plus one for an urge, a slip and bedtime. Verses come from public-domain Bibles through `scripts/make-verses.py`.
 - **Pet outfits:** hats, glasses and things for the neck, earned with days, urges beaten, lessons and challenges. Nothing is for sale and a slip never takes one away.
 - **Savings goal and share cards:** a bar that fills with money not spent, and pictures to share. Cards never name the habit unless you turn that on.
 - **Focus sessions:** block picked apps for 15 minutes (free) up to 2 hours, with no early end in the app.
@@ -55,7 +56,7 @@ Focus, the daily limit and earned minutes need a test on a real iPhone before an
 
 ## Not built yet
 
-- AI coach, faith mode, an Apple Watch app and Vietnamese.
+- AI coach, an Apple Watch app and Vietnamese.
 
 ## Run it
 

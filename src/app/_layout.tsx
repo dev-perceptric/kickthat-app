@@ -133,7 +133,7 @@ export default function RootLayout() {
           <Stack.Screen name="goal/[id]" options={{ headerShown: true, title: '' }} />
           <Stack.Screen name="add/[id]" />
           <Stack.Screen name="log" options={{ presentation: 'modal' }} />
-          {['insights', 'challenges', 'savings', 'share', 'break', 'focus', 'earn', 'stepdown/[id]', 'journal/index', 'journal/[id]', 'people/index', 'people/join', 'people/buddy/[id]', 'people/group/new', 'people/group/[id]', 'people/group/about/[id]', 'backup/index', 'backup/restore', 'listen/index', 'listen/[id]', 'pet'].map((name) => (
+          {['insights', 'challenges', 'savings', 'share', 'break', 'focus', 'earn', 'stepdown/[id]', 'journal/index', 'journal/[id]', 'people/index', 'people/join', 'people/buddy/[id]', 'people/group/new', 'people/group/[id]', 'people/group/about/[id]', 'backup/index', 'backup/restore', 'listen/index', 'listen/[id]', 'pet', 'faith'].map((name) => (
             <Stack.Screen key={name} name={name} options={{ headerShown: true, title: '' }} />
           ))}
           <Stack.Screen name="crisis" options={{ presentation: 'modal' }} />

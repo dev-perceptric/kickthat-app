@@ -104,6 +104,8 @@ export type Backup = { on: boolean; device: string; savedAt: string | null; prob
 export type Outfit = Partial<Record<Slot, WearId | null>>;
 
 export type AppState = {
+  /** Verses and prayers. Off until they ask for it. */
+  faith: boolean;
   outfit: Outfit;
   /** Things they've been told about already. */
   wardrobe: WearId[];
@@ -173,6 +175,7 @@ export const initialState: AppState = {
   uses: [],
   doctorOk: false,
   lessonsDone: [],
+  faith: false,
   outfit: {},
   wardrobe: [],
   reminders: { pledge: true, pledgeTime: '08:00', checkIn: true, checkInTime: '21:00', notes: true },
@@ -419,6 +422,8 @@ export const actions = {
     const change = catchUp(state, new Date());
     if (Object.keys(change).length > 0) setState(() => change);
   },
+
+  setFaith: (faith: boolean) => setState(() => ({ faith })),
 
   wear: (slot: Slot, id: WearId | null) => setState((s) => ({ outfit: { ...s.outfit, [slot]: id } })),
 

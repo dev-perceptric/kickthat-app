@@ -44,6 +44,7 @@ export default function Me() {
   const name = useApp((s) => s.name);
   const why = useApp((s) => s.why);
   const plus = useApp((s) => s.plus);
+  const faith = useApp((s) => s.faith);
   const privacy = useApp((s) => s.privacy);
   const reminders = useApp((s) => s.reminders);
   const habits = useApp((s) => s.habits);
@@ -127,6 +128,15 @@ export default function Me() {
           <Row label="Backup" value={backup.on ? (backup.problem ? 'Needs a look' : 'On') : 'Off'} onPress={() => router.push('/backup')} />
         </Card>
       ) : null}
+
+      <Card>
+        <Row label="Faith mode">
+          <Toggle label="Faith mode" on={faith} onChange={actions.setFaith} />
+        </Row>
+        <T variant="small" color={colors.muted}>
+          A Bible verse and a short prayer each day, and one for hard moments.
+        </T>
+      </Card>
 
       <Label>Reminders</Label>
       <Card>
