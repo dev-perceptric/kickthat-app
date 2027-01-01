@@ -126,14 +126,14 @@ export default function RootLayout() {
           <Stack.Screen name="pause" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
           <Stack.Screen name="celebrate" options={{ presentation: 'fullScreenModal', animation: 'fade' }} />
           <Stack.Screen name="paywall" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="lesson/[day]" options={{ headerShown: true, title: '' }} />
+          <Stack.Screen name="lesson/[id]" options={{ headerShown: true, title: '' }} />
           <Stack.Screen name="checkin" options={{ presentation: 'formSheet', sheetAllowedDetents: [SHEET, FULL], sheetGrabberVisible: true }} />
           <Stack.Screen name="why" options={{ presentation: 'formSheet', sheetAllowedDetents: [SHEET, FULL], sheetGrabberVisible: true }} />
           <Stack.Screen name="habits" options={{ headerShown: true, title: 'Habits' }} />
           <Stack.Screen name="goal/[id]" options={{ headerShown: true, title: '' }} />
           <Stack.Screen name="add/[id]" />
           <Stack.Screen name="log" options={{ presentation: 'modal' }} />
-          {['insights', 'challenges', 'savings', 'share', 'break', 'focus', 'earn', 'stepdown/[id]', 'journal/index', 'journal/[id]', 'people/index', 'people/join', 'people/buddy/[id]', 'people/group/new', 'people/group/[id]', 'people/group/about/[id]', 'backup/index', 'backup/restore', 'listen/index', 'listen/[id]'].map((name) => (
+          {['insights', 'challenges', 'savings', 'share', 'break', 'focus', 'earn', 'stepdown/[id]', 'journal/index', 'journal/[id]', 'people/index', 'people/join', 'people/buddy/[id]', 'people/group/new', 'people/group/[id]', 'people/group/about/[id]', 'backup/index', 'backup/restore', 'listen/index', 'listen/[id]', 'pet'].map((name) => (
             <Stack.Screen key={name} name={name} options={{ headerShown: true, title: '' }} />
           ))}
           <Stack.Screen name="crisis" options={{ presentation: 'modal' }} />

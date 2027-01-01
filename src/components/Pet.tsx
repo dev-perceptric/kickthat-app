@@ -2,8 +2,9 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSequence, withTiming } from 'react-native-reanimated';
 
-import { useApp } from '@/store/app';
+import { useOutfit } from '@/lib/useOutfit';
 import { colors, radius, size } from '@/theme';
+import { Wear } from './Wear';
 
 /** Pet parts, as shares of the pet's size. */
 const BODY_TOP = 0.12;
@@ -24,12 +25,6 @@ const LEAF_H = 0.24;
 const LEAF_LEFT = 0.4;
 const LEAF_TILT = '-30deg';
 const LEAF_TILT_RIGHT = '30deg';
-const SCARF_TOP = 0.7;
-const SCARF_H = 0.09;
-const SCARF_SIDE = 0.1;
-const TAIL_W = 0.11;
-const TAIL_H = 0.17;
-const TAIL_RIGHT = 0.22;
 const HALF = 0.5;
 const BOB = 0.03;
 const BOB_MS = 1400;
@@ -47,8 +42,7 @@ type Props = { level?: number; sleepy?: boolean; size?: number };
 /** KickThat's companion: a round green buddy that grows with you. A slip makes it sleepy, never sick. */
 export function Pet({ level = 1, sleepy, size: petSize = size.pet }: Props) {
   const reduce = useReducedMotion();
-  // A finished challenge earns the scarf.
-  const scarf = useApp((s) => s.badges.length > 0);
+  const wearing = useOutfit();
   const bob = useSharedValue(0);
 
   useEffect(() => {
@@ -77,12 +71,9 @@ export function Pet({ level = 1, sleepy, size: petSize = size.pet }: Props) {
         <View key={left} style={[styles.cheek, { width: p(CHEEK), height: p(CHEEK) * HALF, top: p(CHEEK_TOP), left: p(left) }]} />
       ))}
       <View style={[styles.mouth, { width: p(MOUTH_W), height: p(MOUTH_H), top: p(MOUTH_TOP), left: (petSize - p(MOUTH_W)) * HALF }]} />
-      {scarf ? (
-        <>
-          <View style={[styles.scarf, { height: p(TAIL_H), width: p(TAIL_W), top: p(SCARF_TOP), right: p(TAIL_RIGHT) }]} />
-          <View style={[styles.scarf, { height: p(SCARF_H), top: p(SCARF_TOP), left: p(SCARF_SIDE), right: p(SCARF_SIDE) }]} />
-        </>
-      ) : null}
+      {wearing.map((id) => (
+        <Wear key={id} id={id} size={petSize} />
+      ))}
     </Animated.View>
   );
 }
@@ -91,7 +82,6 @@ const styles = StyleSheet.create({
   leaf: { position: 'absolute', top: 0, backgroundColor: colors.greenLight, borderTopLeftRadius: radius.pill, borderBottomRightRadius: radius.pill },
   body: { position: 'absolute', bottom: 0, backgroundColor: colors.green, borderColor: colors.greenEdge, borderRadius: radius.pill },
   belly: { position: 'absolute', backgroundColor: BELLY_COLOR, borderRadius: radius.pill },
-  scarf: { position: 'absolute', backgroundColor: colors.gold, borderBottomWidth: size.border, borderColor: colors.goldEdge, borderRadius: radius.sm },
   eye: { position: 'absolute', backgroundColor: colors.night, borderRadius: radius.pill },
   cheek: { position: 'absolute', backgroundColor: CHEEK_COLOR, borderRadius: radius.pill },
   mouth: {

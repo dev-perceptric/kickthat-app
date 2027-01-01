@@ -6,6 +6,7 @@ import type { ChallengeId } from '@/data/challenges';
 import { unitOf, type HabitId, type NicotineUnit } from '@/data/habits';
 import type { Normal } from '@/lib/activity';
 import { catchUp } from '@/lib/catchUp';
+import type { Slot, WearId } from '@/data/wardrobe';
 import type { ActiveChallenge } from '@/lib/challenges';
 import { dayTotals, withPlan, type CutPlan } from '@/lib/cutback';
 import { addDays, todayKey, toKey, type DayKey } from '@/lib/dates';
@@ -99,7 +100,13 @@ export type BackupProblem = 'offline' | 'otherPhone' | 'noCode' | 'journal' | 't
 /** The locked backup. Its recovery code lives in the keychain, never here. */
 export type Backup = { on: boolean; device: string; savedAt: string | null; problem: BackupProblem | null };
 
+/** What the pet wears. Null means they took it off, and missing means they never chose. */
+export type Outfit = Partial<Record<Slot, WearId | null>>;
+
 export type AppState = {
+  outfit: Outfit;
+  /** Things they've been told about already. */
+  wardrobe: WearId[];
   onboarded: boolean;
   name: string;
   age: string;
@@ -120,7 +127,8 @@ export type AppState = {
   /** They told us a doctor is helping them stop drinking safely. */
   doctorOk: boolean;
   /** Lesson days finished in the 30-day program. */
-  lessonsDone: number[];
+  /** Lesson ids. Shared lessons are the day number, and a habit's own look like `weed-4`. */
+  lessonsDone: string[];
   reminders: Reminders;
   privacy: { faceId: boolean };
   blocker: Blocker;
@@ -165,6 +173,8 @@ export const initialState: AppState = {
   uses: [],
   doctorOk: false,
   lessonsDone: [],
+  outfit: {},
+  wardrobe: [],
   reminders: { pledge: true, pledgeTime: '08:00', checkIn: true, checkInTime: '21:00', notes: true },
   privacy: { faceId: false },
   blocker: {
@@ -213,6 +223,8 @@ const hydrate = (saved: Partial<AppState>): AppState => ({
   ...initialState,
   ...saved,
   habits: (saved.habits ?? []).map((habit) => ({ ...habit, goal: habit.goal ?? 'quit', plans: habit.plans ?? [] })),
+  // Lessons used to be saved as day numbers.
+  lessonsDone: (saved.lessonsDone ?? []).map(String),
   reminders: { ...initialState.reminders, ...saved.reminders },
   blocker: { ...initialState.blocker, ...saved.blocker },
   online: { ...initialState.online, ...saved.online },
@@ -408,6 +420,8 @@ export const actions = {
     if (Object.keys(change).length > 0) setState(() => change);
   },
 
+  wear: (slot: Slot, id: WearId | null) => setState((s) => ({ outfit: { ...s.outfit, [slot]: id } })),
+
   setDoctorOk: () => setState(() => ({ doctorOk: true })),
 
   logUse: (habit: HabitId, amount: number, at: Date) =>
@@ -460,8 +474,8 @@ export const actions = {
       };
     }),
 
-  finishLesson: (day: number) =>
-    setState((s) => (s.lessonsDone.includes(day) ? {} : { earn: earned(s, 'lesson'), lessonsDone: [...s.lessonsDone, day] })),
+  finishLesson: (id: string) =>
+    setState((s) => (s.lessonsDone.includes(id) ? {} : { earn: earned(s, 'lesson'), lessonsDone: [...s.lessonsDone, id] })),
 
   setReminders: (reminders: Partial<Reminders>) => setState((s) => ({ reminders: { ...s.reminders, ...reminders } })),
 

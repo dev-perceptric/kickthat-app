@@ -8,7 +8,8 @@ import { Pet } from '@/components/Pet';
 import { NoHabit } from '@/components/NoHabit';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
-import { FREE_LESSONS, LESSONS } from '@/data/program';
+import { FREE_LESSONS } from '@/data/program';
+import { programFor } from '@/data/tracks';
 import { monthGrid } from '@/lib/dates';
 import { MILESTONES } from '@/lib/progress';
 import { timelineFor } from '@/lib/timeline';
@@ -56,6 +57,7 @@ export default function Progress() {
     <Screen tabs>
       <T variant="title">Progress</T>
 
+      <Pressable accessibilityRole="button" accessibilityLabel="Your pet and its outfits" onPress={() => router.push('/pet')}>
       <Card style={styles.petCard}>
         <Pet level={pet.level} sleepy={progress.sleepy} size={size.petSmall} />
         <View style={styles.flex}>
@@ -65,7 +67,9 @@ export default function Progress() {
           </T>
           {pet.nextAt > pet.points ? <ProgressBar share={pet.points / pet.nextAt} /> : null}
         </View>
+        <Icon name="chevronRight" color={colors.faint} size={size.iconSmall} />
       </Card>
+      </Pressable>
 
       <View style={styles.grid}>
         {stats.map((stat) => (
@@ -135,15 +139,15 @@ export default function Progress() {
 
       <Label>Your 30-day plan</Label>
       <Card>
-        {LESSONS.map((lesson) => {
-          const done = lessonsDone.includes(lesson.day);
+        {programFor(progress.focus?.id).map((lesson) => {
+          const done = lessonsDone.includes(lesson.id);
           const locked = lesson.day > FREE_LESSONS && !plus;
           const icon = lessonIcon(done, locked);
           return (
             <Pressable
               key={lesson.day}
               accessibilityRole="button"
-              onPress={() => router.push((locked ? '/paywall' : `/lesson/${lesson.day}`) as Href)}
+              onPress={() => router.push((locked ? '/paywall' : `/lesson/${lesson.id}`) as Href)}
               style={styles.lesson}>
               <T variant="label" color={done ? colors.greenInk : colors.muted} style={styles.lessonDay}>
                 {`Day ${lesson.day}`}

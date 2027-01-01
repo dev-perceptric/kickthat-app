@@ -1,12 +1,13 @@
 /* eslint-disable ts-patterns/no-magic-numbers -- content: lesson days and minutes are data */
 
-export type Lesson = { day: number; title: string; minutes: number; body: string[]; task: string };
+export type Lesson = { id: string; day: number; title: string; minutes: number; body: string[]; task: string };
 
 /**
  * The 30-day plan. Days 1 to 7 use motivational interviewing (your reasons, the cost, the urge wave).
  * Days 8 to 30 use CBT (thought traps, if-then plans, changing your space). Written for any habit.
+ * `tracks.ts` swaps in ten lessons for each habit.
  */
-export const LESSONS: Lesson[] = [
+const SHARED: Omit<Lesson, 'id'>[] = [
   {
     day: 1,
     title: 'Why you showed up',
@@ -338,6 +339,8 @@ export const LESSONS: Lesson[] = [
     task: 'Celebrate in a way that does not involve the habit.',
   },
 ];
+
+export const LESSONS: Lesson[] = SHARED.map((lesson) => ({ ...lesson, id: String(lesson.day) }));
 
 /** Lessons open without Plus. */
 export const FREE_LESSONS = 3;

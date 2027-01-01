@@ -4,16 +4,16 @@ import { Button } from '@/components/Button';
 import { Card, Label } from '@/components/Card';
 import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
-import { LESSONS } from '@/data/program';
+import { findLesson } from '@/data/tracks';
 import { actions, useApp } from '@/store/app';
 import { colors } from '@/theme';
 
 export default function LessonScreen() {
-  const { day } = useLocalSearchParams<{ day: string }>();
+  const { id } = useLocalSearchParams<{ id: string }>();
   const lessonsDone = useApp((s) => s.lessonsDone);
-  const lesson = LESSONS.find((item) => item.day === Number(day));
+  const lesson = findLesson(id);
   if (!lesson) return null;
-  const done = lessonsDone.includes(lesson.day);
+  const done = lessonsDone.includes(lesson.id);
 
   return (
     <Screen
@@ -22,7 +22,7 @@ export default function LessonScreen() {
           label={done ? 'Done' : 'I did the task'}
           kind={done ? 'soft' : 'primary'}
           onPress={() => {
-            actions.finishLesson(lesson.day);
+            actions.finishLesson(lesson.id);
             router.back();
           }}
         />

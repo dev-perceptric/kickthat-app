@@ -101,7 +101,7 @@ describe('challenges', () => {
     assert.equal(view?.count, 2);
   });
   it('counts only new lessons, and stops at the goal', () => {
-    const view = challengeView({ id: 'lessons', from: key(1), ticks: [], base: 2 }, { ...none, lessonsDone: [1, 2, 3] }, key(2));
+    const view = challengeView({ id: 'lessons', from: key(1), ticks: [], base: 2 }, { ...none, lessonsDone: ['1', 'weed-2', '3'] }, key(2));
     assert.equal(view?.count, 1);
     assert.equal(challengeView({ id: 'firstWeek', from: key(1), ticks: [], base: 0 }, { ...none, currentDays: 40 }, key(2))?.count, 7);
   });
@@ -144,7 +144,7 @@ describe('goal changes', () => {
   const weed: Tracked = { id: 'weed', startedAt: at(1, 9), pastRuns: [], dollarsPerWeek: 70, minutesPerDay: 0, goal: 'cutback', plans: [{ from: key(1), dailyMax: 4, freeDays: 0 }] };
   const state = (change: Partial<AppState>): AppState => ({
     onboarded: true, habits: [weed], focus: 'weed', answers: {}, doctorOk: false, uses: [], pledgedDays: [], doneDays: [], checkIns: {}, slips: [], urges: [], lessonsDone: [],
-    challenge: null, badges: [], earn: { day: '', got: {}, spent: 0 }, focusUntil: null, notice: null, ...change,
+    challenge: null, badges: [], earn: { day: '', got: {}, spent: 0 }, focusUntil: null, notice: null, wardrobe: ['beanie', 'leafHat', 'partyHat', 'crown', 'scarf'], outfit: {}, ...change,
   }) as unknown as AppState;
   const uses = (days: number[], amount: number) => days.map((day) => ({ id: String(day), at: at(day, 9), habit: 'weed' as const, amount }));
 

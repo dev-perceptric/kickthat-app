@@ -14,7 +14,8 @@ import { Screen } from '@/components/Screen';
 import { T } from '@/components/T';
 import { TodayExtra } from '@/components/TodayExtra';
 import { HABITS, unitOf } from '@/data/habits';
-import { FREE_LESSONS, LESSONS } from '@/data/program';
+import { FREE_LESSONS } from '@/data/program';
+import { nextLesson, programFor } from '@/data/tracks';
 import { dayTotals, nextStep, planOn } from '@/lib/cutback';
 import { fromKey, greeting } from '@/lib/dates';
 import { canStepDown } from '@/lib/stepdown';
@@ -49,7 +50,7 @@ export default function Today() {
   if (!focus) return <NoHabit />;
 
   const milestone = nextMilestone(focus.current);
-  const lesson = LESSONS[Math.min(lessonsDone.length, LESSONS.length - 1)];
+  const lesson = nextLesson(programFor(focus.id), lessonsDone);
   const lessonLocked = Boolean(lesson && lesson.day > FREE_LESSONS && !plus);
   const evening = new Date().getHours() >= EVENING_HOUR;
   const cutPledge = focus.week.limit === null ? "Today I'll be honest and log as I go." : "Today I'll stick to my plan and log as I go.";
@@ -126,7 +127,7 @@ export default function Today() {
       </Card>
 
       {lesson ? (
-        <Pressable accessibilityRole="button" onPress={() => router.push((lessonLocked ? '/paywall' : `/lesson/${lesson.day}`) as Href)}>
+        <Pressable accessibilityRole="button" onPress={() => router.push((lessonLocked ? '/paywall' : `/lesson/${lesson.id}`) as Href)}>
           <Card tint="blue">
             <Label color={colors.blueInk}>{`Day ${lesson.day} · ${lesson.minutes} min`}</Label>
             <View style={styles.lessonRow}>

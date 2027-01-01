@@ -22,7 +22,7 @@ const habit = (id: Tracked['id'], since: number, more: Partial<Tracked> = {}): T
 const state = (change: Partial<AppState>): AppState =>
   ({
     onboarded: true, habits: [], focus: null, answers: {}, doctorOk: false, pledgedDays: [], doneDays: [], checkIns: {}, urges: [], slips: [], uses: [], lessonsDone: [],
-    challenge: null, badges: [], earn: { day: '', got: {}, spent: 0 }, focusUntil: null, notice: null, ...change,
+    challenge: null, badges: [], earn: { day: '', got: {}, spent: 0 }, focusUntil: null, notice: null, wardrobe: ['beanie', 'leafHat', 'partyHat', 'crown', 'scarf'], outfit: {}, ...change,
   }) as unknown as AppState;
 const active = (id: ActiveChallenge['id'], habitId?: Tracked['id']): ActiveChallenge => ({ id, from: key(1), ticks: [], base: 0, habit: habitId });
 

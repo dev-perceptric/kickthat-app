@@ -18,7 +18,7 @@ The full feature plan is in [`docs/plan.md`](docs/plan.md). The daily-use batch 
 - **Progress:** pet level, counters, milestones, month calendar, recovery timeline with sources, the 30-day plan.
 - **Widgets:** Home Screen (pet and days, Help now) and Lock Screen (days, Help now). They never name the habit.
 - **Me:** habits, goals, your why, reminder times, a daily coaching note (Plus), Face ID lock each time the app is left, crisis lines, Plus, restore, cancel, delete all data.
-- **30 lessons** (days 1–7 motivational interviewing, days 8–30 CBT). Free: first 3.
+- **30 lessons per habit** (days 1–7 motivational interviewing, days 8–30 CBT). Ten of the 30 are written for that habit, in `src/data/tracks.ts`. Free: first 3.
 
 ### Daily-use tools
 
@@ -26,7 +26,8 @@ The full feature plan is in [`docs/plan.md`](docs/plan.md). The daily-use batch 
 - **Step-down plan** (Plus; nicotine, weed and scrolling, never alcohol): one smaller step a week. A week with 5 good days moves on, and a hard week repeats. At zero, the habit becomes a quit goal.
 - **Tolerance break** (weed): 21 or 28 days, then a choice of what's next.
 - **Journal:** entries with 60 prompts, a dream log for weed, and letters that open at a milestone. 3 free entries a week.
-- **Challenges:** eight short goals, one at a time. Finishing one gives a badge and a scarf for the pet.
+- **Challenges:** eight short goals, one at a time. Finishing one gives a badge, and the first one gives the pet a scarf.
+- **Pet outfits:** hats, glasses and things for the neck, earned with days, urges beaten, lessons and challenges. Nothing is for sale and a slip never takes one away.
 - **Savings goal and share cards:** a bar that fills with money not spent, and pictures to share. Cards never name the habit unless you turn that on.
 - **Focus sessions:** block picked apps for 15 minutes (free) up to 2 hours, with no early end in the app.
 - **Daily limit** (Plus): 15 to 180 minutes for the picked apps, then blocked until midnight.
@@ -54,7 +55,6 @@ Focus, the daily limit and earned minutes need a test on a real iPhone before an
 
 ## Not built yet
 
-- Control Center button.
 - AI coach, faith mode, an Apple Watch app and Vietnamese.
 
 ## Run it

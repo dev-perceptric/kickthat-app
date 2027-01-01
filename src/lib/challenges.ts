@@ -17,7 +17,7 @@ type Logs = {
   uses: { at: string; habit: string }[];
   slips: { at: string; habit: string }[];
   urges: { at: string; outcome: string; helped?: string }[];
-  lessonsDone: number[];
+  lessonsDone: string[];
   /** Days in the current run of the habit First 7 days counts. */
   currentDays: number;
 };
